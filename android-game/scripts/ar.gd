@@ -23,16 +23,20 @@ const INSIDE_SCALE := 0.62
 const EYE := 1.45
 var floor_y := 0.0
 
-static func available() -> bool: return OS.get_name() == "Android" and ResourceLoader.exists(VIEW) and ClassDB.class_exists("PocketAR")
+## On a computer, "-- --fake-ar" runs the same flow with a simulated camera.
+static func pretend() -> bool: return OS.is_debug_build() and "--fake-ar" in OS.get_cmdline_user_args()
+static func available() -> bool: return (OS.get_name() == "Android" or pretend()) and ResourceLoader.exists(VIEW) and ClassDB.class_exists("PocketAR")
 static func pk(name: String) -> int: return ClassDB.class_get_integer_constant("PocketAR", name)
 func start(a: Node3D) -> void:
 	arena = a
 	view = load(VIEW).instantiate()
 	var k: Dictionary = view.get_script().get_script_constant_map()
-	view.backend = k.Backend.ARCORE
+	view.backend = k.Backend.SYNTHETIC if pretend() else k.Backend.ARCORE
 	view.set("plane_finding_mode", pk("PLANE_FINDING_HORIZONTAL"))
 	view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	view.handle_presses = true
+	# Soft even light, close to an ordinary room; PocketAR cannot measure the real one.
+	var air := Environment.new(); air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; air.ambient_light_color = Color("dfe6f0"); air.ambient_light_energy = 0.75; view.environment = air
 	add_child(view)
 	view.screen_pressed.connect(_press); view.session_state_changed.connect(_state); view.tracking_reason_changed.connect(func(_r): _hint())
 	view.session_generation_changed.connect(func(_g): if step == "play": step = "scan"; _drop(); note.emit("Tracking restarted. Place the arena again."))
@@ -70,9 +74,11 @@ func _enter() -> void:
 	for g in arena.ground: g.visible = false
 	note.emit(""); placed.emit(Transform3D.IDENTITY, INSIDE_SCALE)
 func _process(_dt: float) -> void:
+	# The compatibility renderer sorts depth the other way, which puts the test picture in front of everything.
+	if view and pretend() and RenderingServer.get_current_rendering_method() == "gl_compatibility" and view.camera_quad: view.camera_quad.visible = false
 	if not inside or step != "play" or view == null: return
 	var c: Vector3 = view.camera.global_position; var me: Vector3 = arena.my_position() * INSIDE_SCALE
-	arena.transform = Transform3D(Basis.from_scale(Vector3.ONE * INSIDE_SCALE), Vector3(c.x - me.x, floor_y, c.z - me.z))
+	arena.transform = Transform3D(Basis.from_scale(Vector3.ONE * INSIDE_SCALE), Vector3(c.x - me.x, floor_y - (arena.my_position().y - 1.1) * INSIDE_SCALE, c.z - me.z))
 	if arena.drones.has(Net.me): arena.drones[Net.me].root.visible = false
 func _press(point: Vector2, _ray: Dictionary) -> void:
 	if step == "play": return

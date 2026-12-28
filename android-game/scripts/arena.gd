@@ -48,7 +48,7 @@ func build(m: Dictionary, mode: String) -> void:
 		var made := Props.cover(self, w, here, rng); covers.append(made)
 		if half > 60: for n in made: Props.far(n, {"building": 135.0, "barrier": 90.0, "tree": 85.0}.get(w.kind, 60.0) * [0.7, 1.0, 1.4, 2.0][Prefs.data.quality])
 	around = Node3D.new(); add_child(around)
-	Look.part(around, _plane(260), Props.ground(here, half, accent, true), Vector3(0, -0.06, 0)); Props.surroundings(around, here, half); Props.cheap(around); if half > 60: for n in around.get_children(): if n != around.get_child(0): Props.far(n, 80.0)
+	Look.part(around, _plane(900 if half > 60 else 260), Props.ground(here, half, accent, true), Vector3(0, -0.06, 0)); Props.surroundings(around, here, half); Props.cheap(around); if half > 60: for n in around.get_children(): if n != around.get_child(0): Props.far(n, 80.0)
 	air = null
 	zone = Look.part(self, Look.ring(m.zone_radius, 0.12), Look.beam(accent, 0.8), Vector3(0, 0.05, 0)); zone.visible = mode == "king_of_the_arena"
 	core = Node3D.new(); add_child(core); core.visible = false
@@ -80,6 +80,7 @@ func apply(s: Dictionary) -> void:
 			if v.has("tree"): v.tree.active = false; v.player.play(v.death); v.gone = 2.6
 			else: v.root.visible = false
 		v.bar.visible = d.alive and id != Net.me
+		if v.has("chute") and (d.drop != "parachute" or not d.alive): v.chute.queue_free(); v.erase("chute")
 		v.shield.visible = d.shield or d.protected
 		v.fire.emitting = d.burning and d.alive
 		v.stun.visible = d.stunned
@@ -278,6 +279,8 @@ func _process(dt: float) -> void:
 		for r in v.rotors: r.rotation.y += dt * 2.6
 		v.stun.rotation.y += dt * 6.0
 		if cam and v.bar.visible: v.bar.global_basis = cam.global_basis.orthonormalized() * Basis.from_scale(global_basis.get_scale())
+	# Tags keep a readable size: never larger than they look at eight metres, and hidden right in your face.
+	if cam: for id in drones: var v: Dictionary = drones[id]; if v.root.visible and v.bar.visible: var far := cam.global_position.distance_to(v.bar.global_position) / maxf(global_basis.get_scale().x, 0.001); v.bar.scale *= clampf(far / 8.0, 0.02 if far < 1.6 else 0.25, 1.0)
 	for id in shots:
 		var p: Dictionary = shots[id].data; var n: Node3D = shots[id].root
 		n.position = n.position.lerp(Vector3(p.x + p.vx * lead, n.position.y, p.y + p.vy * lead), 1.0 - exp(-30.0 * dt))

@@ -39,8 +39,11 @@ func _process_modification_with_delta(_dt: float) -> void:
 ## Turns the wrist to face the gun, then bends each finger around it.
 func _grasp(bones: Skeleton3D, wrist: int, h: Dictionary, fwd: Vector3, palm: Vector3, trigger: bool) -> void:
 	var w := bones.get_bone_global_pose(wrist); var at := w.origin; var f0 := (bones.get_bone_global_pose(h.middle1).origin - at).normalized(); var across := (bones.get_bone_global_pose(h.index1).origin - bones.get_bone_global_pose(h.pinky1).origin)
-	across = (across - f0 * across.dot(f0)).normalized(); var p0 := f0.cross(across) * (1.0 if trigger else -1.0); var side := palm.cross(fwd) * (1.0 if trigger else -1.0)
+	across -= f0 * across.dot(f0)
+	if across.length() < 0.00001 or f0.length() < 0.5: return
+	across = across.normalized(); var p0 := f0.cross(across) * (1.0 if trigger else -1.0); var side := palm.cross(fwd) * (1.0 if trigger else -1.0)
 	var was := Basis(f0, across, p0 if trigger else p0).orthonormalized(); var now := Basis(fwd, side, palm).orthonormalized()
+	if absf(was.determinant()) < 0.5 or absf(now.determinant()) < 0.5: return
 	w.basis = now * was.inverse() * w.basis; bones.set_bone_global_pose(wrist, w)
 	var hinge := fwd.cross(palm).normalized()
 	for f in ["index", "middle", "ring", "pinky"]:

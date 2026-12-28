@@ -29,6 +29,7 @@ func _ready() -> void:
 	_quality(); arena.killed.connect(func(n): if hud: hud.celebrate(n))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--auto=") and OS.is_debug_build(): auto = {"to": a.trim_prefix("--auto="), "t": 0.0, "shots": 0, "hits": 0, "hurt": 0}
+	if ArStage.pretend(): Prefs.data.play = "ar"
 	home()
 	if "--screens" in OS.get_cmdline_user_args() and OS.is_debug_build(): _screens(); return
 	if "--poses" in OS.get_cmdline_user_args() and OS.is_debug_build(): _poses(); return
@@ -497,6 +498,7 @@ func _auto(dt: float) -> void:
 	if me.burning and not auto.has("burn"): auto.burn = 1; _snap("burning")
 	if me.alive and auto.t - auto.fight > 3 and not auto.has("scope"): auto.scope = 1; var had: String = me.primary; me.primary = "awm"; hud.scoped = true; arena.mine.primary = "awm"; _hold_scope(had)
 	if auto.t - auto.fight > 9 and not auto.has("first"): auto.first = 1; Prefs.data.view3d = 1; _then_snap("first")
+	if auto.t - auto.fight > 6 and not auto.has("mid"): print("AUTO mode ar=%s arena_in_view=%s" % [ar != null, ar != null and ar.step])
 	if auto.t - auto.fight > 6 and not auto.has("mid"): auto.mid = 1; _snap("fight")
 	if auto.t - auto.fight > 22: print("AUTO done hits=%d hurt=%d kills=%d deaths=%d fps=%d" % [auto.hits, auto.hurt, me.kills, me.deaths, Engine.get_frames_per_second()]); get_tree().quit(0 if auto.hits > 0 and auto.hurt > 0 else 1)
 func _hold_scope(_had: String) -> void:

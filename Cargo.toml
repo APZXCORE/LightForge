@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["shared-protocol", "game-sim", "dedicated-server"]
+members = ["shared-protocol", "game-sim", "dedicated-server", "offline-practice"]
 
 [workspace.package]
 version = "0.1.0"

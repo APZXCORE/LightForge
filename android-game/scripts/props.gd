@@ -152,11 +152,11 @@ static func far(n: Node, limit: float) -> void:
 ## Sky, sun, fill and rim light. The sky also lights and reflects in every surface.
 static func light(stage: Node3D, theme_id: String) -> void:
 	var t: Dictionary = THEMES[theme_id]; var env: Environment = stage.get_node("Env").environment; var q: int = Prefs.data.quality
-	var sky := ProceduralSkyMaterial.new(); sky.sky_top_color = t.sky[0]; sky.sky_horizon_color = t.sky[1]; sky.ground_horizon_color = t.sky[1]; sky.ground_bottom_color = t.dirt.darkened(0.3); sky.sky_curve = 0.22; sky.sun_angle_max = 18
+	var sky := ProceduralSkyMaterial.new(); sky.sky_top_color = t.sky[0]; sky.sky_horizon_color = t.sky[1]; sky.ground_horizon_color = t.sky[1]; sky.ground_bottom_color = t.sky[1].lerp(Color("6f97b0"), 0.55); sky.ground_curve = 0.3; sky.sky_curve = 0.22; sky.sun_angle_max = 18
 	env.sky = Sky.new(); env.sky.sky_material = sky; env.background_mode = Environment.BG_SKY; env.background_energy_multiplier = 1.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 0.75; env.ambient_light_color = t.fill; env.ambient_light_energy = 0.85; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.0; env.tonemap_white = 6.0; env.adjustment_enabled = true; env.adjustment_contrast = 1.08; env.adjustment_saturation = 1.04
-	env.glow_enabled = q >= 1; env.glow_intensity = 0.35; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.15; env.fog_enabled = true; env.fog_light_color = t.sky[1]; env.fog_density = 0.0018; env.fog_sky_affect = 0.0
+	env.glow_enabled = q >= 1; env.glow_intensity = 0.35; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.15; env.fog_enabled = true; env.fog_light_color = t.sky[1]; env.fog_density = 0.0008; env.fog_sky_affect = 0.0
 	var sun: DirectionalLight3D = stage.get_node("Sun"); sun.rotation = Vector3(-0.78, 0.7, 0); sun.light_color = t.sun; sun.light_energy = t.power; sun.shadow_enabled = q >= 1; sun.directional_shadow_max_distance = [18.0, 26.0, 40.0, 70.0][q]; sun.shadow_blur = 1.4
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	var rim: DirectionalLight3D = stage.get_node_or_null("Rim")

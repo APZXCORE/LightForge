@@ -10,11 +10,13 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 
 ## What is in it
 
-- **3D game:** third-person shooter with a crosshair, touch controls and a minimap. A top-down camera is optional.
-- **AR game (untested on phones):** fight around your real room, or on a table.
-- **8 modes:** Battle Royale, 4v4 Teams, Free for All, King of the Arena, Core Rush, Infection, Survival and Reactor Defense.
-- **12 weapons** with their own behaviour, reloads and armour piercing. Fire burns until you dash.
-- **6 maps**, bots at four skill levels, and 4v4 teams that fill empty places with bots.
+- **Battle Royale:** jump from the plane, steer your parachute, and land anywhere on a 200 m island with downtown, suburbs, a freight yard and woods. Loot weapons and beat the closing zone, with up to 24 bots.
+- **4v4 Teams, Free for All, King of the Arena, Core Rush, Infection, Survival and Reactor Defense** on six smaller arenas.
+- **Third person, first person or top down.** Switch between first and third person during a match.
+- **AR game (not yet tried on a phone):** the fight fills your real room, or sits on a table.
+- **12 weapons**, from the M1911 to the AWM with an 8x scope, each with its own recoil, reload and armour piercing.
+- **Movement:** jump, vault over cars and crates, crouch, dash, take cover and throw ice walls.
+- **12 characters, 8 outfits, 7 powers and 6 passive skills.**
 - **Editable controls:** move, resize and fade every button, with 2, 3 and 4 finger layouts.
 - **Damage you can read:** arrows point to who hit you. Blue means shield, amber means armour and red means health.
 
@@ -23,11 +25,11 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 | Part | State |
 | --- | --- |
 | Game rules and bots | Working, with automated tests |
-| Server: rooms, teams, reconnecting, LAN discovery, match history | Working, tested with real network clients |
-| 3D game client | Playable from the Godot editor on Windows. Slow on old integrated graphics |
-| AR mode and shared-room alignment | Written, **not yet run on a phone** |
+| Server: rooms, 4v4 teams, reconnecting, LAN discovery, match history | Working, tested with real network clients |
+| 3D game client | Playable from the Godot editor on Windows. Lowers its own graphics on slow machines |
+| AR mode | Runs with a simulated camera on a computer. **Not yet run on a phone** |
+| Android APK | Build script written, APK not built yet |
 | LIGHTFORGE HOST Windows app | Interface builds. The app itself is not finished |
-| Android APK, installers, offline practice | Not built yet |
 | Ranked play | Not started |
 
 ## Run it from source
@@ -53,8 +55,11 @@ If other devices cannot connect, allow the server through Windows Firewall on **
 | W A S D | Move | Shift | Dash |
 | Mouse | Look | Q | Shield |
 | Left click | Fire | E | Power |
-| Right click or F | Second weapon | R | Reload |
-| G | Pick up weapon | Esc | Free the mouse |
+| Right click | Scope | R | Reload |
+| F | Second weapon | G | Pick up weapon |
+| Space | Jump, vault, leave the plane | Ctrl | Crouch |
+| X | Ice wall | V | First or third person |
+| Esc | Free the mouse | | |
 
 ## Tests
 

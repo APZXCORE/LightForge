@@ -330,3 +330,13 @@ fn you_ride_jump_glide_and_land_where_you_steer() {
     run(&mut w, 25.0);
     assert_eq!(w.drones[1].drop, DropState::Landed, "the plane never let B out");
 }
+#[test]
+fn nobody_is_left_hanging_in_the_air() {
+    for seed in 0..6 {
+        let mut w = World::new(Config { mode: Mode::BattleRoyale, map: Map::ALL[seed as usize % 6], seed, ..Default::default() });
+        for id in 1..=24 { w.add(id, "B", Loadout::default(), 0, Some(Difficulty::Normal)); }
+        run(&mut w, 34.0);
+        let up: Vec<_> = w.drones.iter().filter(|d| d.alive && d.drop != DropState::Landed).map(|d| (d.id, d.z, d.pos)).collect();
+        assert!(up.is_empty(), "{up:?}");
+    }
+}
