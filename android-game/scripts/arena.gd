@@ -3,6 +3,7 @@ extends Node3D
 ## Draws the server's match state. Arena x,y maps to local x,z, one unit per metre before the AR scale is applied.
 signal hurt(hit: Dictionary, angle: float)
 signal dealt(hit: Dictionary, at: Vector3)
+signal kick(weapon: String)
 signal killed(who: String)
 signal feed(text: String, mine: bool)
 const FLY := 1.1
@@ -25,6 +26,11 @@ var accent := Look.ION
 var around: Node3D
 var ground: Array = []
 var walls: Array = []
+var fixed: Array = []
+var ice := {}
+var kicks := {}
+var hide_me := false
+var air: Node3D
 var covers: Array = []
 
 func build(m: Dictionary, mode: String) -> void:
@@ -35,12 +41,15 @@ func build(m: Dictionary, mode: String) -> void:
 	var look: Array = Look.MAPS[m.id]
 	accent = look[1]
 	var here: String = m.id
-	walls = m.walls; covers = []
+	walls = m.walls; fixed = m.walls; ice.clear(); kicks.clear(); covers = []
 	ground = [Look.part(self, _plane(half * 2), Props.ground(here, half, accent, false)), Look.part(self, Look.box(half * 2 + 0.3, 0.5, half * 2 + 0.3), Look.metal(Color("4a5066")), Vector3(0, -0.27, 0))]
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(here)
-	for w in m.walls: covers.append(Props.cover(self, w, here, rng))
+	for w in m.walls:
+		var made := Props.cover(self, w, here, rng); covers.append(made)
+		if half > 60: for n in made: Props.far(n, {"building": 135.0, "barrier": 90.0, "tree": 85.0}.get(w.kind, 60.0) * [0.7, 1.0, 1.4, 2.0][Prefs.data.quality])
 	around = Node3D.new(); add_child(around)
-	Look.part(around, _plane(260), Props.ground(here, half, accent, true), Vector3(0, -0.06, 0)); Props.surroundings(around, here, half); Props.cheap(around)
+	Look.part(around, _plane(260), Props.ground(here, half, accent, true), Vector3(0, -0.06, 0)); Props.surroundings(around, here, half); Props.cheap(around); if half > 60: for n in around.get_children(): if n != around.get_child(0): Props.far(n, 80.0)
+	air = null
 	zone = Look.part(self, Look.ring(m.zone_radius, 0.12), Look.beam(accent, 0.8), Vector3(0, 0.05, 0)); zone.visible = mode == "king_of_the_arena"
 	core = Node3D.new(); add_child(core); core.visible = false
 	Look.part(core, Look.ball(0.4), Look.glow(Color("fff1a8"), 3.0)); Look.part(core, Look.ring(0.7, 0.05), Look.glow(accent, 2.0), Vector3.ZERO, Vector3(0.6, 0, 0))
@@ -65,10 +74,10 @@ func apply(s: Dictionary) -> void:
 		var v: Dictionary = drones[id]
 		v.data = d
 		if v.colour != c: var fresh := Look.team_glow(c); v.colour = c; v.trim.albedo_color = fresh.albedo_color; v.trim.emission = fresh.emission
-		if d.alive and (v.dead or not v.root.visible): v.root.position = Vector3(d.x, FLY, d.y); v.dead = false; v.root.visible = true; if v.has("tree"): v.tree.active = true
+		if d.alive and (v.dead or not v.root.visible): v.root.position = Vector3(d.x, FLY, d.y); v.dead = false; v.root.visible = true; v.gun.visible = true; if v.has("tree"): v.tree.active = true
 		if not d.alive and not v.dead:
 			v.dead = true
-			if v.has("tree"): v.tree.active = false; v.player.play("Death_A"); v.gone = 2.6
+			if v.has("tree"): v.tree.active = false; v.player.play(v.death); v.gone = 2.6
 			else: v.root.visible = false
 		v.bar.visible = d.alive and id != Net.me
 		v.shield.visible = d.shield or d.protected
@@ -81,17 +90,23 @@ func apply(s: Dictionary) -> void:
 	for p in s.shots:
 		var id := int(p.id); seen[id] = 1
 		if not shots.has(id):
-			var n := Look.shot(p.weapon); add_child(n); n.position = Vector3(p.x, 0.25 if p.weapon == "nova_mine" else FLY - 0.15, p.y)
+			var n := Look.shot(p.weapon); add_child(n); n.position = Vector3(p.x, 0.22 if p.weapon == "claymore" else FLY + 0.2, p.y)
 			shots[id] = {"root": n}
 		shots[id].data = p
 	for id in shots.keys(): if not seen.has(id): shots[id].root.queue_free(); shots.erase(id)
 	_list(fields, s.fields, func(f): return _field(f.kind), func(n, f): n.position = Vector3(f.x, 0.1, f.y); n.scale = Vector3(f.r, f.r, f.r))
-	_list(decoys, s.decoys, func(d): var r: Node3D = Look.drone(Look.side(int(d.team), int(d.owner), Net.me, my_team), "photon_blaster").root; return r, func(n, d): n.position = Vector3(d.x, FLY, d.y); n.rotation.y = -d.aim)
+	_list(decoys, s.decoys, func(d): var r: Node3D = Look.fighter(Look.side(int(d.team), int(d.owner), Net.me, my_team), "m416", int(drones[int(d.owner)].data.avatar) if drones.has(int(d.owner)) else 0).root; return r, func(n, d): n.position = Vector3(d.x, FLY, d.y); n.rotation.y = -d.aim)
 	_list(pickups, s.pickups, func(p): return _pickup(p), func(n, p): n.position = Vector3(p.x, 0.7, p.y); n.visible = p.ready)
 	var o: Dictionary = s.objective
 	if o.safe != null:
 		if safe_wall == null: safe_wall = _barrier(); add_child(safe_wall)
 		safe_wall.visible = o.safe[2] < half * 1.45; var z := maxf(o.safe[2], 0.05); safe_wall.scale = Vector3(z, 1, z)
+	seen = {}; walls = fixed.duplicate()
+	for w in s.ice:
+		var id := int(w.id); seen[id] = 1; walls.append(w)
+		if not ice.has(id): ice[id] = _ice_wall(w); add_child(ice[id])
+		ice[id].get_child(0).material_override.set_shader_parameter("hp", w.hp)
+	for id in ice.keys(): if not seen.has(id): ice[id].queue_free(); ice.erase(id)
 	core.visible = o.core != null
 	if o.core != null: core.position = Vector3(o.core[0], 2.2 if o.core_holder != null else 0.9, o.core[1])
 	if zone.visible: zone.material_override.albedo_color = Color("ffffff") if o.contested else (Look.side(0, int(o.zone_holder), Net.me, 0) if o.zone_holder != null else accent)
@@ -106,11 +121,11 @@ func _list(nodes: Array[Node3D], data: Array, make: Callable, set_up: Callable) 
 			else: nodes.append(n)
 		set_up.call(nodes[i], data[i])
 func _drone(d: Dictionary, c: Color, at: Vector3) -> Dictionary:
-	var who := _who(d); var v := Look.drone(c, d.primary) if who == "drone" else Look.fighter(c, d.primary, who)
+	var who := _who(d); var v := Look.drone(c, d.primary) if who == "drone" else Look.fighter(c, d.primary, int(d.avatar), who == "skeleton")
 	var root := Node3D.new(); root.position = at; add_child(root)
 	v.body = v.root; root.add_child(v.body); v.root = root; v.weapon = d.primary; v.data = d; v.colour = c; v.who = who; v.dead = false; v.gone = 0.0
 	v.shield = Look.part(root, Look.ball(1.3, 24), Look.beam(Look.SHIELD, 0.2)); v.stun = Look.part(root, Look.ring(0.8, 0.05), Look.beam(Color("fff1a8")), Vector3(0, 0.5, 0))
-	var shade := Look.part(root, Look.tube(0.6, 0.6, 0.01, 20), _flat(Color(0, 0, 0, 0.45)), Vector3(0, 0.02 - FLY, 0)); shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shade := Look.part(root, Look.tube(0.6, 0.6, 0.01, 20), _flat(Color(0, 0, 0, 0.45)), Vector3(0, 0.02 - FLY, 0)); shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shade.visible = Prefs.data.quality == 0
 	v.fire = _flames(); root.add_child(v.fire)
 	var bar := Node3D.new(); bar.position.y = 1.15; root.add_child(bar); v.bar = bar
 	Look.part(bar, Look.box(1.3, 0.2, 0.01), _flat(Color(0, 0, 0, 0.6)), Vector3(0, 0.03, -0.02))
@@ -128,7 +143,7 @@ func _flames() -> CPUParticles3D:
 	return p
 func _field(kind: String) -> Node3D:
 	var n := Node3D.new()
-	var c: Color = {"time": Color("9b8cff"), "gravity": Color("5f7cff"), "bomb": Color("ff7ad1")}[kind]
+	var c: Color = {"heal": Color("7ce0b0"), "time": Color("9b8cff"), "gravity": Color("5f7cff"), "bomb": Color("ff7ad1")}[kind]
 	Look.part(n, Look.ball(1.0, 24), Look.beam(c, 0.13)); Look.part(n, Look.ring(1.0, 0.02), Look.beam(c)); Look.part(n, Look.ring(0.6, 0.015), Look.beam(c, 0.6))
 	return n
 func _pickup(p: Dictionary) -> Node3D:
@@ -148,10 +163,14 @@ func _near(x: float, y: float) -> float: return 0.35 if mine.is_empty() else cla
 func _event(e: Dictionary) -> void:
 	match e.e:
 		"fire":
-			var a := Vector3(e.x, FLY - 0.15, e.y); var b := Vector3(e.tx, FLY - 0.15, e.ty); var c: Color = Look.WEAPONS[e.weapon][1]
-			if e.weapon in ["energy_sniper", "arc_lightning"]: _line(a, b, c, e.weapon == "arc_lightning")
-			_puff(a + (b - a).normalized() * 0.9, c, 0.45, 0.09)
-			Sfx.play({"quantum_cannon": "heavy", "energy_sniper": "heavy", "prism_scatter": "heavy", "arc_lightning": "zap", "void_launcher": "launch", "gravity_bomb": "launch", "seeker_swarm": "launch", "nova_mine": "tap", "solar_flare": "flame"}.get(e.weapon, "light"), _near(e.x, e.y) * (0.8 if int(e.id) == Net.me else 0.45))
+			var a := Vector3(e.x, FLY + 0.25, e.y); var b := Vector3(e.tx, FLY + 0.25, e.ty); var c: Color = Look.WEAPONS[e.weapon][1]
+			var who := int(e.id)
+			if who == Net.me: kick.emit(e.weapon)
+			if drones.has(who): a.y += drones[who].data.z; b.y += drones[who].data.z
+			kicks[who] = 0.16
+			if e.weapon in Look.SCOPES: _line(a, b, Color("ffe6b0"), false)
+			if e.weapon != "claymore": _flash(a + (b - a).normalized() * 1.05)
+			Sfx.play({"awm": "sniper", "kar98k": "sniper", "m1014": "shotgun", "rpg7": "launch", "claymore": "tap", "flamethrower": "flame", "m1911": "pistol", "mp5": "smg", "ump45": "smg"}.get(e.weapon, "rifle"), _near(e.x, e.y) * (0.8 if int(e.id) == Net.me else 0.45))
 		"hit":
 			var at := Vector3(e.x, FLY, e.y)
 			var c := kind_colour(e)
@@ -161,8 +180,7 @@ func _event(e: Dictionary) -> void:
 				Sfx.play("armour" if e.absorbed > e.amount else "hurt"); Sfx.buzz(25)
 			elif int(e.attacker) == Net.me: dealt.emit(e, at + Vector3(0, 0.9, 0)); Sfx.play("hit", 0.7)
 		"kill":
-			_boom(Vector3(e.x, FLY, e.y), Look.FIRE, 2.4)
-			Sfx.play("boom", _near(e.x, e.y))
+			for k in 5: _smoke(Vector3(e.x, 0.4 + k * 0.3, e.y), Color(0.9, 0.35, 0.2, 0.5), 0.9)
 			var killer: String = names.get(int(e.killer), "The zone"); var how: String = Look.WEAPONS[e.weapon][0] if e.weapon != null else "its edge"
 			var involved := Net.me in [int(e.killer), int(e.victim)]
 			feed.emit("%s eliminated %s with %s" % ["You" if int(e.killer) == Net.me else killer, "you" if int(e.victim) == Net.me else names.get(int(e.victim), "a drone"), how], involved)
@@ -170,6 +188,10 @@ func _event(e: Dictionary) -> void:
 			elif int(e.victim) == Net.me: Sfx.play("death"); Sfx.buzz(250)
 			elif e.assist != null and int(e.assist) == Net.me: feed.emit("Assist", true)
 		"explosion": _boom(Vector3(e.x, FLY - 0.2, e.y), Look.WEAPONS[e.weapon][1], e.r); Sfx.play("boom", _near(e.x, e.y) * 0.8)
+		"ice_up": _wave(Vector3(e.x, 0.2, e.y), Color("9fdcff"), 2.4); Sfx.play("shield", _near(e.x, e.y))
+		"ice_broken":
+			for k in 9: var n := Look.part(fx, Look.box(0.35, 0.35, 0.12), Look.beam(Color("bfe9ff"), 0.8), Vector3(e.x, 1, e.y), Vector3(randf() * 3, randf() * 3, 0)); n.create_tween().tween_property(n, "position", Vector3(e.x + randf_range(-2, 2), 0.1, e.y + randf_range(-2, 2)), 0.6).set_ease(Tween.EASE_IN); _fade(n, 0.7)
+			Sfx.play("armour", _near(e.x, e.y))
 		"dash": _puff(Vector3(e.x, FLY, e.y), Look.ION, 1.4, 0.25); Sfx.play("dash", _near(e.x, e.y) * 0.6)
 		"ability_used": _wave(Vector3(e.x, 0.3, e.y), Color("9b8cff"), 6.5); Sfx.play("ability", _near(e.x, e.y))
 		"pickup": if int(e.id) == Net.me: Sfx.play("pickup")
@@ -185,15 +207,31 @@ func _fade(n: MeshInstance3D, sec: float, grow := Vector3.ZERO) -> void:
 	t.tween_property(n.material_override, "albedo_color:a", 0.0, sec)
 	if grow != Vector3.ZERO: t.tween_property(n, "scale", grow, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	t.chain().tween_callback(n.queue_free)
+func _flash(at: Vector3) -> void:
+	_fade(Look.part(fx, Look.puff(randf_range(0.7, 1.0)), _flash_mat(), at), 0.07)
+func _flash_mat() -> StandardMaterial3D: var m: StandardMaterial3D = Look.puff(1).material.duplicate(); m.albedo_color = Color(1, 0.8, 0.4); m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.vertex_color_use_as_albedo = false; return m
+func _ice_wall(w: Dictionary) -> Node3D:
+	var n := Node3D.new(); n.position = Vector3(w.x, 0, w.y); var s := Shader.new()
+	s.code = """shader_type spatial; render_mode cull_back, specular_schlick_ggx; uniform float hp = 1.0; varying vec3 q;
+float h(vec3 v){ return fract(sin(dot(v, vec3(12.9, 78.2, 37.7))) * 43758.5); }
+void vertex(){ q = VERTEX; }
+void fragment(){ vec2 u = vec2(q.x + q.z, q.y) * 1.6; vec2 g = floor(u), f = fract(u); float d = 9.0, d2 = 9.0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 o = vec2(float(x), float(y)); vec2 p = o + vec2(h(vec3(g + o, 1.0)), h(vec3(g + o, 2.0))) - f; float l = length(p); if (l < d) { d2 = d; d = l; } else if (l < d2) d2 = l; }
+ float crack = 1.0 - smoothstep(0.0, 0.03 + (1.0 - hp) * 0.16, d2 - d); float rim = pow(1.0 - dot(NORMAL, VIEW), 2.0); ALBEDO = mix(vec3(0.45, 0.74, 0.92), vec3(0.93, 0.98, 1.0), clamp(crack + d * 0.35, 0.0, 1.0)); ROUGHNESS = 0.12; EMISSION = vec3(0.25, 0.5, 0.7) * (rim * 0.7 + 0.12); }"""
+	var m := ShaderMaterial.new(); m.shader = s; Look.part(n, Look.box(w.hx * 2, w.h, w.hy * 2), m, Vector3(0, w.h / 2, 0))
+	n.scale.y = 0.05; n.create_tween().tween_property(n, "scale:y", 1.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return n
 func _puff(at: Vector3, c: Color, r: float, sec: float) -> void: _fade(Look.part(fx, Look.ball(r, 10), Look.beam(c, 0.8), at), sec)
 func _wave(at: Vector3, c: Color, r: float) -> void: _fade(Look.part(fx, Look.ring(1.0, 0.05), Look.beam(c), at, Vector3.ZERO, Vector3.ONE * 0.2), 0.6, Vector3(r, 1.0, r))
+func _smoke(at: Vector3, c: Color, r: float, sec := 0.5) -> void:
+	var m: StandardMaterial3D = Look.puff(1).material.duplicate(); m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; m.vertex_color_use_as_albedo = false; m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX; m.albedo_color = c
+	var n := Look.part(fx, Look.puff(1), m, at, Vector3.ZERO, Vector3.ONE * r * 0.5); n.create_tween().tween_property(n, "position", at + Vector3(randf_range(-0.4, 0.4), 0.7, randf_range(-0.4, 0.4)) * r, sec); _fade(n, sec, Vector3.ONE * r * 1.6)
+## Fireball, smoke and debris built from soft sprites, so it never whites out the screen.
 func _boom(at: Vector3, c: Color, r: float) -> void:
-	_fade(Look.part(fx, Look.ball(1.0, 16), Look.beam(c, 0.7), at, Vector3.ZERO, Vector3.ONE * 0.2), 0.45, Vector3.ONE * r)
-	_fade(Look.part(fx, Look.ball(1.0, 12), Look.beam(Color.WHITE, 0.9), at, Vector3.ZERO, Vector3.ONE * 0.2), 0.18, Vector3.ONE * r * 0.55)
-	_wave(at, c, r * 1.3)
 	for k in 4 if Prefs.data.quality == 0 else 9:
-		var a := randf() * TAU; var out := at + Vector3(cos(a), randf_range(0.2, 0.9), sin(a)) * r * randf_range(0.7, 1.3)
-		var n := Look.part(fx, Look.box(0.2, 0.08, 0.12), Look.beam(Look.FIRE), at, Vector3(a, a * 2, 0)); n.create_tween().tween_property(n, "position", out, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); _fade(n, 0.6)
+		var a := randf() * TAU; var out := Vector3(cos(a), randf_range(0.0, 0.8), sin(a)) * r * randf_range(0.1, 0.55)
+		_smoke(at + out, Color(1.0, randf_range(0.4, 0.75), 0.15, 0.85), r * 0.5, 0.35); _smoke(at + out * 1.2 + Vector3(0, 0.5, 0), Color(0.16, 0.15, 0.15, 0.55), r * 0.7, 1.1)
+		var n := Look.part(fx, Look.box(0.16, 0.1, 0.12), Look.metal(Color("4a443d"), 0.9), at, Vector3(a, a * 2, 0)); var t := n.create_tween(); t.tween_property(n, "position", at + out * 2.4 + Vector3(0, 0.8, 0), 0.25).set_ease(Tween.EASE_OUT); t.tween_property(n, "position", Vector3(at.x + out.x * 3.2, 0.05, at.z + out.z * 3.2), 0.35).set_ease(Tween.EASE_IN); t.tween_callback(n.queue_free)
+	_wave(Vector3(at.x, 0.1, at.z), c, r)
 func _sparks(at: Vector3, c: Color) -> void:
 	for k in 2 if Prefs.data.quality == 0 else 4:
 		var n := Look.part(fx, Look.box(0.22, 0.04, 0.04), Look.beam(c), at, Vector3(0, randf() * TAU, randf())); n.create_tween().tween_property(n, "position", at + Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)), 0.22); _fade(n, 0.22)
@@ -217,13 +255,22 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	for id in drones:
 		var v: Dictionary = drones[id]; var d: Dictionary = v.data
-		if v.dead: v.gone -= dt; if v.gone <= 0: v.root.visible = false
+		if v.dead: v.gun.visible = false; v.gone -= dt; if v.gone <= 0: v.root.visible = false
 		if not d.alive: continue
-		var to := Vector3(d.x + d.vx * lead, FLY + (0.0 if v.has("tree") else sin(Time.get_ticks_msec() * 0.003 + id) * 0.06), d.y + d.vy * lead)
+		var to := Vector3(d.x + d.vx * lead, FLY + float(d.z) + (0.0 if v.has("tree") else sin(Time.get_ticks_msec() * 0.003 + id) * 0.06), d.y + d.vy * lead)
 		v.root.position = to if v.root.position.distance_to(to) > 6.0 else v.root.position.lerp(to, k)
 		v.body.rotation.y = lerp_angle(v.body.rotation.y, -d.aim, k)
 		var tilt := Vector2(d.vx, d.vy).rotated(-d.aim) * 0.028
 		if v.has("tree"):
+			v.body.visible = not (hide_me and id == Net.me)
+			v.turn.scale.y = lerpf(v.turn.scale.y, v.size * (0.66 if d.crouched else 1.0), k); v.fall = lerpf(v.get("fall", 0.0), 1.0 if d.z > 0.1 and d.z < 1.4 else 0.0, k)
+			var chute: bool = d.drop == "parachute"
+			if chute and not v.has("chute"): v.chute = Look.parachute(v.colour); v.root.add_child(v.chute); v.chute.scale = Vector3.ONE * 0.1; v.chute.create_tween().tween_property(v.chute, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); if id == Net.me: Sfx.play("dash")
+			elif not chute and v.has("chute"): v.chute.queue_free(); v.erase("chute")
+			if chute: v.chute.rotation.y = -d.aim
+			v.body.rotation.z = lerpf(v.body.rotation.z, -1.25 if d.drop == "falling" else 0.0, k * 0.4); v.gun.visible = d.drop == "landed"
+			if d.drop == "plane": v.body.visible = false
+			var back: float = maxf(0.0, kicks.get(id, 0.0) - dt); kicks[id] = back; Look.grip(v, back * 0.6)
 			var go := Vector2(d.vx, d.vy).rotated(-d.aim) / 7.5; v.walk = v.get("walk", Vector2.ZERO).lerp(Vector2(go.y, go.x).limit_length(1), k); v.tree.set("parameters/legs/blend_position", v.walk)
 			if cam and v.bar.visible: v.bar.global_basis = cam.global_basis.orthonormalized() * Basis.from_scale(global_basis.get_scale())
 			continue
@@ -237,6 +284,11 @@ func _process(dt: float) -> void:
 		if p.vx or p.vy: n.rotation.y = -atan2(p.vy, p.vx)
 	for n in fields: n.rotation.y += dt * 2.0
 	for n in pickups: n.rotation.y += dt * 1.5
+	var line = snap.objective.plane
+	if line != null:
+		if air == null: air = Look.plane(); add_child(air); air.position = Vector3(line[0], line[2] + 3, line[1])
+		air.rotation.y = -line[3]; air.position = air.position.lerp(Vector3(line[0], line[2] + 3, line[1]) + Vector3(cos(line[3]), 0, sin(line[3])) * lead * 11.5, k)
+	elif air: air.position += Vector3(cos(-air.rotation.y), 0.12, sin(-air.rotation.y)) * dt * 14; if air.position.length() > 260: air.queue_free(); air = null
 	core.rotation.y += dt * 2.0; reactor.rotation.y += dt * 0.4
 func my_position() -> Vector3: return drones[Net.me].root.position if drones.has(Net.me) else Vector3.ZERO
 ## Whoever the camera should follow: you, or a survivor once you are out of a battle royale.
@@ -251,8 +303,8 @@ var my_team_now := 0
 var safe_wall: Node3D
 func _who(d: Dictionary) -> String:
 	if d.name == "Rogue" and d.bot and int(d.id) >= 10000: return "drone"
-	if mode_now == "infection" and int(d.team) == 2: return "Skeleton_Minion"
-	return Look.PEOPLE[int(d.avatar) % 4]
+	if mode_now == "infection" and int(d.team) == 2: return "skeleton"
+	return "person%d" % int(d.avatar)
 var mode_now := ""
 func _barrier() -> Node3D:
 	var s := Shader.new(); s.code = """shader_type spatial; render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled;
@@ -277,8 +329,8 @@ func clear_run(from: Vector2, dir: Vector2, most: float, pad := 0.3) -> float:
 ## Lowers any building standing between a high camera and the player. Shots still use the full wall.
 func reveal(from: Vector3, dt: float) -> void:
 	var me := my_position(); var a := Vector2(me.x, me.z); var b := Vector2(from.x, from.z); var d := b - a
-	for i in walls.size():
-		var w: Dictionary = walls[i]; var hide := false
+	for i in fixed.size():
+		var w: Dictionary = fixed[i]; var hide := false
 		for k in 7:
 			var t := k / 6.0; var p := a + d * t; var high := lerpf(me.y, from.y, t)
 			if absf(p.x - w.x) < w.hx + 0.9 and absf(p.y - w.y) < w.hy + 0.9 and high < w.h * 1.4: hide = true

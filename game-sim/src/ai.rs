@@ -69,6 +69,14 @@ pub fn think(w: &mut World, i: usize, dt: f32) -> Input {
     let sk = skill(w.drones[i].difficulty);
     let mut b = std::mem::take(&mut w.drones[i].brain);
     let me = w.drones[i].clone();
+    if me.drop != DropState::Landed {
+        // Jump at a personal moment, then steer for a random landing spot.
+        if b.roam_for <= 0.0 { b.roam_for = w.rng.range(0.08, 0.92) * PLANE_TIME + 0.01; b.roam = v(w.rng.range(-0.85, 0.85), w.rng.range(-0.85, 0.85)) * w.map.half; }
+        let go = (b.roam - me.pos).norm();
+        let jump = me.drop == DropState::Plane && w.time > b.roam_for;
+        w.drones[i].brain = b;
+        return Input { seq: me.input.seq.wrapping_add(1), mx: go.x, my: go.y, aim: go.angle(), buttons: if jump { button::JUMP } else { 0 } };
+    }
     b.think -= dt;
     b.roam_for -= dt;
     let locate = |w: &World, t: Target| match t {
@@ -83,10 +91,10 @@ pub fn think(w: &mut World, i: usize, dt: f32) -> Input {
         // Prefer close, visible and weak targets.
         let mut best: Option<(f32, Target)> = None;
         let mut consider = |cost: f32, t| if best.map_or(true, |(c, _)| cost < c) { best = Some((cost, t)) };
-        for d in w.drones.iter().filter(|d| d.alive && w.hostile(&me, d)) {
+        for d in w.drones.iter().filter(|d| d.alive && d.drop == DropState::Landed && w.hostile(&me, d)) {
             if w.cfg.mode == Mode::BattleRoyale {
                 // Early on, only fight what is close or already shooting back; get bolder as the zone shrinks.
-                let reach = 8.0 + w.time * 0.09;
+                let reach = 14.0 + w.time * 0.1;
                 let provoked = me.hurt_by.iter().any(|h| h.0 == d.id && w.time - h.1 < 4.0);
                 if (d.pos - me.pos).len() > reach && !provoked { continue; }
             }
@@ -119,13 +127,13 @@ pub fn think(w: &mut World, i: usize, dt: f32) -> Input {
             }
             // Outrun the closing zone first, then arm up, then hunt.
             Mode::BattleRoyale if me.pos.len() > w.zone_r - 3.0 => me.pos * (0.6 * w.zone_r / me.pos.len().max(1.0)),
-            Mode::BattleRoyale if me.load.primary == Weapon::PhotonBlaster && pick(PickupKind::Weapon).is_some_and(|p| (p - me.pos).len() < 24.0) => pick(PickupKind::Weapon).unwrap(),
+            Mode::BattleRoyale if me.load.primary == Weapon::M1911 && pick(PickupKind::Weapon).is_some_and(|p| (p - me.pos).len() < 24.0) => pick(PickupKind::Weapon).unwrap(),
             Mode::BattleRoyale if hurt && pick(PickupKind::Health).is_some_and(|p| p.len() < w.zone_r) => pick(PickupKind::Health).unwrap(),
             Mode::BattleRoyale if foe.is_none() => {
                 if b.roam_for <= 0.0 || (b.roam - me.pos).len() < 1.5 || b.roam.len() > w.zone_r * 0.8 {
                     // Wander nearby rather than everyone meeting in the middle.
-                    let r = (w.zone_r * 0.75).min(34.0);
-                    let mut p = me.pos + V2::from_angle(w.rng.range(0.0, std::f32::consts::TAU)) * w.rng.range(6.0, 14.0);
+                    let r = (w.zone_r * 0.75).min(86.0);
+                    let mut p = me.pos + V2::from_angle(w.rng.range(0.0, std::f32::consts::TAU)) * w.rng.range(8.0, 24.0);
                     if p.len() > r { p = p * (r / p.len()); }
                     b.roam = p;
                     b.roam_for = w.rng.range(4.0, 9.0);
@@ -164,12 +172,13 @@ pub fn think(w: &mut World, i: usize, dt: f32) -> Input {
         if w.rng.f() < sk.ability * dt * 2.0 && visible && dist < 9.0 { inp.buttons |= button::ABILITY; }
         // Read incoming fire: dash or raise a shield if a shot is about to land.
         let danger = w.shots.iter().any(|p| p.owner != me.id && (me.team == 0 || p.team != me.team) && ray_circle(p.pos, p.vel.norm(), p.vel.len() * 0.35, me.pos, 0.9).is_some());
+        if danger && me.ice > 0 && me.hp < 55.0 && w.rng.f() < sk.ability * 0.12 { inp.buttons |= button::WALL; }
         if danger && w.rng.f() < sk.ability * 0.25 { inp.buttons |= if me.energy > 45.0 { button::SHIELD } else { button::DASH }; }
         else if me.shield && me.energy > 15.0 && danger { inp.buttons |= button::SHIELD; }
         if melee && dist < 7.0 { inp.buttons |= button::DASH; }
         if !visible && me.ammo[0] * 2 < s1.mag { inp.buttons |= button::RELOAD; }
     }
-    if w.cfg.mode == Mode::BattleRoyale && me.load.primary == Weapon::PhotonBlaster { inp.buttons |= button::TAKE; }
+    if w.cfg.mode == Mode::BattleRoyale && me.load.primary == Weapon::M1911 { inp.buttons |= button::TAKE; }
     inp.mx = dir.x;
     inp.my = dir.y;
     w.drones[i].brain = b;

@@ -63,8 +63,14 @@ pub fn ray_circle(from: V2, dir: V2, max: f32, c: V2, r: f32) -> Option<f32> {
     let t = along - (r * r - off).sqrt();
     (t <= max).then_some(t)
 }
-pub fn push_out(mut p: V2, r: f32, half: f32, walls: &[Wall]) -> V2 {
-    for w in walls {
+/// Height of whatever is underfoot: the ground, or the top of low cover.
+pub fn floor_at(p: V2, z: f32, walls: &[Wall]) -> f32 {
+    walls.iter().filter(|w| w.h <= z + 0.3 && (p.x - w.x).abs() < w.hx + 0.25 && (p.y - w.y).abs() < w.hy + 0.25).map(|w| w.h).fold(0.0, f32::max)
+}
+pub fn push_out(p: V2, r: f32, half: f32, walls: &[Wall]) -> V2 { push_out_at(p, 0.0, r, half, walls) }
+/// Cover lower than your feet no longer blocks you.
+pub fn push_out_at(mut p: V2, z: f32, r: f32, half: f32, walls: &[Wall]) -> V2 {
+    for w in walls.iter().filter(|w| z <= 0.0 || w.h > z + 0.3) {
         let near = v(p.x.clamp(w.x - w.hx, w.x + w.hx), p.y.clamp(w.y - w.hy, w.y + w.hy));
         let d = p - near;
         let l = d.len();

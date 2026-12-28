@@ -30,7 +30,7 @@ impl Default for RoomSettings {
 impl RoomSettings {
     pub fn check(&self) -> Result<(), String> {
         if !(1..=16).contains(&self.max_players) { return Err("Player limit must be 1 to 16.".into()); }
-        if self.bots > 12 { return Err("Bots must be 0 to 12.".into()); }
+        if self.bots > 24 { return Err("Bots must be 0 to 24.".into()); }
         if !(30..=3600).contains(&self.time_limit) { return Err("Match length must be 30 to 3600 seconds.".into()); }
         if !(1..=999).contains(&self.score_limit) { return Err("Score limit must be 1 to 999.".into()); }
         Ok(())

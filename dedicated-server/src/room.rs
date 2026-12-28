@@ -58,8 +58,8 @@ impl Room {
         let id = self.next_id;
         self.next_id += 1;
         let load = Loadout::default();
-        self.players.push(Player { id, name: name.clone(), avatar: avatar % 4, team: 0, ready: false, load, session: secret(16), tx: Some(tx), conn, calibrated: false, ping: 0, joined: now_ms(), left: None });
-        if let Some(w) = &mut self.world { w.add(id, &name, load, 0, None); if let Some(d) = w.drones.last_mut() { d.avatar = avatar % 4; } }
+        self.players.push(Player { id, name: name.clone(), avatar: avatar % 128, team: 0, ready: false, load, session: secret(16), tx: Some(tx), conn, calibrated: false, ping: 0, joined: now_ms(), left: None });
+        if let Some(w) = &mut self.world { w.add(id, &name, load, 0, None); if let Some(d) = w.drones.last_mut() { d.avatar = avatar % 128; } }
         id
     }
     /// Hands an existing seat to a new connection.
@@ -117,7 +117,7 @@ impl Room {
             }
             ClientMsg::Team { team } if team <= 2 && self.world.is_none() => { self.players[k].team = team; self.lobby(); }
             ClientMsg::Ready { ready } if self.world.is_none() => { self.players[k].ready = ready; self.lobby(); }
-            ClientMsg::Avatar { avatar } if avatar < 4 => { self.players[k].avatar = avatar; self.lobby(); }
+            ClientMsg::Avatar { avatar } if avatar < 128 => { self.players[k].avatar = avatar; self.lobby(); }
             ClientMsg::Setup { mode, map, bots, difficulty } if self.world.is_none() && self.leader() == Some(id) => {
                 let next = RoomSettings { mode, map, bots, difficulty, ..self.settings.clone() };
                 if next.check().is_ok() && next != self.settings {
@@ -155,8 +155,10 @@ impl Room {
         // Team matches top up to a full 4v4 when bots are on.
         let bots = if s.mode == Mode::TeamDeathmatch && s.bots > 0 { 8usize.saturating_sub(self.players.len()) } else { s.bots as usize };
         for k in 0..bots {
-            let load = Loadout { primary: Weapon::ALL[w.rng.pick(Weapon::ALL.len())], secondary: Weapon::PhotonBlaster, ability: Ability::ALL[w.rng.pick(Ability::ALL.len())] };
-            w.add(5000 + k as u16, BOT_NAMES[k % BOT_NAMES.len()], load, 0, Some(s.difficulty));
+            let load = Loadout { primary: Weapon::ALL[w.rng.pick(Weapon::ALL.len())], secondary: Weapon::M1911, ability: Ability::ALL[w.rng.pick(Ability::ALL.len())], perk: Perk::ALL[w.rng.pick(Perk::ALL.len())] };
+            let name = BOT_NAMES[k % BOT_NAMES.len()];
+            let name = if k < BOT_NAMES.len() { name.to_string() } else { format!("{name} II") };
+            w.add(5000 + k as u16, &name, load, 0, Some(s.difficulty));
         }
         log.info("match", format!("Room {}: match started with {} players and {} bots", self.id, self.players.len(), bots));
         self.all(&ServerMsg::MatchStart { mode: s.mode, map: w.map.clone() });

@@ -6,6 +6,8 @@ const RATE := 22050
 static func make() -> Dictionary:
 	# Voices are tonal on purpose: short bursts of plain noise sound like coughing on phone speakers.
 	return {
+		"rifle": mix(thump(0.2, 210, 60, 22), bell(0.09, [1900, 2650, 3370], 60), 0.5), "smg": mix(thump(0.14, 260, 90, 30), bell(0.07, [2300, 3100], 70), 0.45), "pistol": mix(thump(0.18, 240, 70, 26), bell(0.1, [1500, 2350], 55), 0.5),
+		"shotgun": mix(thump(0.45, 150, 40, 11), crackle(0.3, 9.0), 0.55), "sniper": mix(thump(0.9, 170, 34, 5.5), bell(0.5, [880, 1310, 1760], 12), 0.35),
 		"light": laser(0.16, 2100, 520, 1.5, 2.0, 22), "heavy": mix(laser(0.5, 760, 60, 0.5, 5.0, 8), thump(0.5, 110, 38, 8)), "zap": laser(0.15, 900, 1500, 3.0, 2.5, 18), "launch": laser(0.4, 160, 520, 2.0, 2.5, 8),
 		"flame": crackle(0.22), "boom": mix(thump(1.0, 95, 26, 4.5), crackle(0.8, 5.0), 0.45), "hit": bell(0.12, [2400, 3600], 34), "hurt": mix(thump(0.22, 170, 70, 16), bell(0.18, [330, 392], 18), 0.5),
 		"armour": bell(0.28, [1180, 1893, 2741], 15), "shield": bell(0.35, [660, 990, 1325], 9), "dash": laser(0.28, 260, 1250, 0.5, 1.2, 9), "ability": laser(0.75, 180, 1300, 1.01, 3.0, 4),

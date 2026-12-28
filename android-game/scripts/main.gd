@@ -31,6 +31,8 @@ func _ready() -> void:
 		if a.begins_with("--auto=") and OS.is_debug_build(): auto = {"to": a.trim_prefix("--auto="), "t": 0.0, "shots": 0, "hits": 0, "hurt": 0}
 	home()
 	if "--screens" in OS.get_cmdline_user_args() and OS.is_debug_build(): _screens(); return
+	if "--poses" in OS.get_cmdline_user_args() and OS.is_debug_build(): _poses(); return
+	if "--perf" in OS.get_cmdline_user_args() and OS.is_debug_build(): _perf(); return
 	if "--tour" in OS.get_cmdline_user_args() and OS.is_debug_build(): _tour(); return
 	if not auto.is_empty(): Net.join(auto.to.get_slice(":", 0), int(auto.to.get_slice(":", 1)))
 	_deep_link()
@@ -108,10 +110,10 @@ func fresh() -> MarginContainer:
 func _stage_on(on: bool) -> void:
 	if on and room3d == null: room3d = Showroom.new(); stage.add_child(room3d); room3d.icons_ready.connect(_weapons); room3d.take_photos()
 	if room3d: room3d.visible = on; room3d.set_process(on)
-	arena.visible = not on; stage.get_node("Sun").visible = not on
+	_quality(); arena.visible = not on; stage.get_node("Sun").visible = not on
 	var env: Environment = stage.get_node("Env").environment
-	if on: env.background_mode = Environment.BG_COLOR; env.background_color = Color("120b0a"); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("8a6a5c"); env.ambient_light_energy = 0.55; env.fog_enabled = false; env.tonemap_exposure = 1.0; _dress()
-func _dress() -> void: if room3d: room3d.show_fighter(Look.PEOPLE[Prefs.data.avatar % 4], Prefs.data.secondary if tab == "secondary" else Prefs.data.primary)
+	if on: env.background_mode = Environment.BG_COLOR; env.background_color = Color("1c1512"); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c9b6a8"); env.ambient_light_energy = 0.8; env.fog_enabled = false; env.tonemap_exposure = 1.0; _dress()
+func _dress() -> void: if room3d: room3d.show_fighter(Prefs.data.avatar, Prefs.data.secondary if tab == "secondary" else Prefs.data.primary)
 func _say(t: String, bad: bool) -> void:
 	if state_text: state_text.text = t; state_text.add_theme_color_override("font_color", Color("ff9b86") if bad else GOLD)
 	elif t != "" and hud: hud.blocked = t if bad and Net.session != "" else ""
@@ -165,7 +167,7 @@ func _servers(found: Array) -> void:
 func _practice() -> void:
 	_stop_practice()
 	practice = ClassDB.instantiate("PracticeServer")
-	var err: String = practice.start(JSON.stringify({"name": "Practice", "room": {"mode": "battle_royale", "map": "neon_city", "bots": 11, "difficulty": "normal", "max_players": 1, "time_limit": 240, "score_limit": 15}}), "")
+	var err: String = practice.start(JSON.stringify({"name": "Practice", "room": {"mode": "battle_royale", "map": "neon_city", "bots": 23, "difficulty": "normal", "max_players": 1, "time_limit": 240, "score_limit": 15}}), "")
 	if err != "": _say(err, true)
 	else: Net.join("127.0.0.1", practice.port())
 func _stop_practice() -> void:
@@ -178,7 +180,7 @@ func settings() -> void:
 	for s in [["sound", "Sound", 0.0, 1.0], ["music", "Music", 0.0, 1.0], ["look_speed", "Look speed", 0.3, 2.5]]:
 		var r := row(); v.add_child(r); var l := label(s[1]); l.custom_minimum_size.x = 220; r.add_child(l); r.add_child(_slider(s[0], s[2], s[3], Sfx.apply))
 	for s in [["left_handed", "Left-handed"], ["aim_assist", "Aim assist"], ["vibrate", "Vibration"]]: v.add_child(_choice(s[1], ["Off", "On"], s[0], func(): pass))
-	v.add_child(_choice("3D camera", ["Third person", "Top down"], "view3d", func(): pass)); v.add_child(_choice("AR style", ["Around you", "On a table"], "ar_style", func(): pass))
+	v.add_child(_choice("3D camera", ["Third person", "First person", "Top down"], "view3d", func(): pass)); v.add_child(_choice("AR style", ["Around you", "On a table"], "ar_style", func(): pass))
 	v.add_child(_choice("Graphics", ["Low", "Medium", "High", "Ultra"], "quality", _quality)); v.add_child(_choice("AR table size", ["Tabletop", "Floor", "Room (experimental)"], "arena", func(): pass))
 func _slider(key: String, lo: float, hi: float, then: Callable) -> HSlider:
 	var h := HSlider.new(); h.min_value = lo; h.max_value = hi; h.step = 0.05; h.value = Prefs.data[key]; grow(h); h.custom_minimum_size.y = 40; h.value_changed.connect(func(x): Prefs.put(key, x); then.call()); return h
@@ -215,9 +217,9 @@ func room() -> void:
 	var left := column(8); left.custom_minimum_size.x = 452; left.size_flags_horizontal = Control.SIZE_FILL; h.add_child(left)
 	var plate := PanelContainer.new(); plate.add_theme_stylebox_override("panel", _slab(COAL, 0.14, 10, FLAME, 6)); left.add_child(plate); var pr := row(14); plate.add_child(pr); pr.add_child(label("LV %d" % Prefs.level(), 28, GOLD, true)); pr.add_child(grow(label(Prefs.data.name, 28, Color.WHITE, true)))
 	var tabs := row(6); left.add_child(tabs); var g := ButtonGroup.new()
-	for t in [["primary", "MAIN"], ["secondary", "ALT"], ["ability", "POWER"], ["avatar", "FIGHTER"]]:
+	for t in [["primary", "MAIN"], ["secondary", "ALT"], ["ability", "POWER"], ["perk", "SKILL"], ["avatar", "FIGHTER"], ["outfit", "OUTFIT"]]:
 		if royale and t[0] in ["primary", "secondary"]: continue
-		var b := button(t[1], func(): tab = t[0]; _weapons(); _dress()); b.toggle_mode = true; b.button_group = g; b.button_pressed = tab == t[0]; grow(b); b.custom_minimum_size.y = 46; tabs.add_child(b)
+		var b := button(t[1], func(): tab = t[0]; _weapons(); _dress()); b.toggle_mode = true; b.button_group = g; b.button_pressed = tab == t[0]; grow(b); b.custom_minimum_size.y = 46; b.add_theme_font_size_override("font_size", 19); tabs.add_child(b)
 	weapons_box = column(8); weapons_box.size_flags_vertical = Control.SIZE_EXPAND_FILL; left.add_child(weapons_box); _weapons()
 	h.add_child(space())
 	var right := column(8); right.custom_minimum_size.x = 372; right.size_flags_horizontal = Control.SIZE_FILL; h.add_child(right)
@@ -249,17 +251,17 @@ func _pick_match() -> void:
 	var top := row(); v.add_child(top); top.add_child(grow(label("CHOOSE YOUR MATCH", 40, GOLD, true))); var ok := button("PLAY THIS", func(): Net.send({"t": "setup", "mode": pick.mode, "map": pick.map, "bots": pick.bots, "difficulty": pick.difficulty}); room(), true); ok.custom_minimum_size.x = 240; top.add_child(ok)
 	var g := GridContainer.new(); g.columns = 4; v.add_child(g); var bg := ButtonGroup.new()
 	for id in ["battle_royale", "team_deathmatch", "free_for_all", "survival", "king_of_the_arena", "core_rush", "infection", "reactor_defense"]:
-		var b := button("4V4 TEAMS" if id == "team_deathmatch" else Look.title(id).to_upper(), func(): pick.mode = id; if id == "battle_royale" and pick.bots < 8: pick.bots = 11); b.toggle_mode = true; b.button_group = bg; b.button_pressed = pick.mode == id; grow(b); b.custom_minimum_size.y = 64; g.add_child(b)
+		var b := button("4V4 TEAMS" if id == "team_deathmatch" else Look.title(id).to_upper(), func(): pick.mode = id; if id == "battle_royale" and pick.bots < 8: pick.bots = 23); b.toggle_mode = true; b.button_group = bg; b.button_pressed = pick.mode == id; grow(b); b.custom_minimum_size.y = 64; g.add_child(b)
 	v.add_child(label("MAP", 28, GOLD, true)); var mg := row(8); v.add_child(mg); var mb := ButtonGroup.new()
 	for id in Look.MAPS:
 		var b := button("", func(): pick.map = id); b.toggle_mode = true; b.button_group = mb; b.button_pressed = pick.map == id; grow(b); b.custom_minimum_size.y = 172; var c := column(4); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(c); var p := _map_picture(id); p.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(p); var l := label(Look.title(id), 19); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(l); mg.add_child(b)
-	for q in [["Bots", ["None", "3", "7", "11"], [0, 3, 7, 11], "bots"], ["Bot skill", ["Easy", "Normal", "Hard", "Extreme"], ["easy", "normal", "hard", "extreme"], "difficulty"]]:
+	for q in [["Bots", ["None", "3", "11", "23"], [0, 3, 11, 23], "bots"], ["Bot skill", ["Easy", "Normal", "Hard", "Extreme"], ["easy", "normal", "hard", "extreme"], "difficulty"]]:
 		var r := row(8); v.add_child(r); var l := label(q[0]); l.custom_minimum_size.x = 130; r.add_child(l); var qg := ButtonGroup.new()
 		for i in 4: var b := button(q[1][i], func(): pick[q[3]] = q[2][i]); b.toggle_mode = true; b.button_group = qg; b.button_pressed = pick[q[3]] == q[2][i]; grow(b); r.add_child(b)
 func _weapons() -> void:
 	if weapons_box == null: return
 	for c in weapons_box.get_children(): c.queue_free()
-	var g := GridContainer.new(); g.columns = 3 if tab in ["primary", "secondary"] else 1; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); weapons_box.add_child(g); var group := ButtonGroup.new()
+	var g := GridContainer.new(); g.columns = 3 if tab in ["primary", "secondary"] else (2 if tab in ["avatar", "outfit"] else 1); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); weapons_box.add_child(g); var group := ButtonGroup.new()
 	var add := func(id, title: String, icon: Texture2D, tint: Color, on: bool, tall: int, go: Callable):
 		var b := button("", go); b.toggle_mode = true; b.button_group = group; b.button_pressed = on; b.custom_minimum_size.y = tall; grow(b)
 		for st in ["pressed", "hover_pressed"]: b.add_theme_stylebox_override(st, _slab(Color(0.36, 0.16, 0.03, 0.95), 0.0, 8, GOLD, 6))
@@ -274,15 +276,20 @@ func _weapons() -> void:
 			for id in Look.WEAPONS: add.call(id, Look.WEAPONS[id][0], Showroom.icons.get(id), Look.WEAPONS[id][1], Prefs.data[tab] == id, 92, func(): Prefs.put(tab, id); _loadout(); _dress(); _weapons.call_deferred())
 			var id: String = Prefs.data[tab]; var w: Dictionary = weapon_info.get(id, {}); weapons_box.add_child(label(Look.WEAPONS[id][2], 20))
 			if not w.is_empty():
-				var burst := float({"prism_scatter": 8, "seeker_swarm": 2}.get(id, 1))
+				var burst := float({"m1014": 8}.get(id, 1))
 				for s in [["Damage", w.damage * burst / 65.0], ["Fire rate", 0.09 / w.interval], ["Range", w.range / 45.0], ["Beats armour", w.pierce]]:
 					var r := row(10); weapons_box.add_child(r); var l := label(s[0], 19, Look.MIST); l.custom_minimum_size.x = 112; r.add_child(l); var p := ProgressBar.new(); p.max_value = 1; p.value = clampf(sqrt(s[1]), 0.04, 1); p.show_percentage = false; grow(p); p.custom_minimum_size.y = 9; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.add_theme_stylebox_override("background", _slab(Color(1, 1, 1, 0.12), 0, 0)); p.add_theme_stylebox_override("fill", _slab(FLAME, 0, 0)); r.add_child(p)
 		"ability":
 			for id in Look.ABILITIES: add.call(id, "%s\n%s" % [Look.ABILITIES[id][0].to_upper(), Look.ABILITIES[id][1]], null, Color("a98cff"), Prefs.data.ability == id, 74, func(): Prefs.put("ability", id); _loadout())
-			if lobby.get("mode") == "battle_royale": weapons_box.add_child(label("Everyone drops in with a Photon Blaster. Better guns are on the ground, so go and find one.", 20, GOLD))
+			if lobby.get("mode") == "battle_royale": weapons_box.add_child(label("Everyone drops in with a pistol. Better guns are on the ground, so go and find one.", 20, GOLD))
+		"perk":
+			for id in Look.PERKS: add.call(id, "%s\n%s" % [Look.PERKS[id][0].to_upper(), Look.PERKS[id][1]], null, Color("7ce0b0"), Prefs.data.perk == id, 74, func(): Prefs.put("perk", id); _loadout())
 		"avatar":
-			for i in 4: add.call(i, ["SHADOW", "VANGUARD", "BRAWLER", "ARCANIST"][i], null, FLAME, Prefs.data.avatar == i, 74, func(): Prefs.put("avatar", i); Net.send({"t": "avatar", "avatar": i}); _dress())
-func _loadout() -> void: Net.send({"t": "loadout", "primary": Prefs.data.primary, "secondary": Prefs.data.secondary, "ability": Prefs.data.ability})
+			for i in Look.PEOPLE.size(): add.call(i, "%s\n%s" % [Look.PEOPLE[i][1], Look.PEOPLE[i][2]], null, FLAME, Prefs.data.avatar & 15 == i, 74, func(): _wear(i | (Prefs.data.avatar & 112)))
+		"outfit":
+			for i in Look.OUTFITS.size(): add.call(i, Look.OUTFITS[i][0].to_upper(), null, Look.OUTFITS[i][1].lightened(0.2), Prefs.data.avatar >> 4 == i, 74, func(): _wear((Prefs.data.avatar & 15) | (i << 4)))
+func _wear(a: int) -> void: Prefs.put("avatar", a); Net.send({"t": "avatar", "avatar": a}); _dress()
+func _loadout() -> void: Net.send({"t": "loadout", "primary": Prefs.data.primary, "secondary": Prefs.data.secondary, "ability": Prefs.data.ability, "perk": Prefs.data.perk})
 func _players() -> void:
 	if players_box == null: return
 	for c in players_box.get_children(): c.queue_free()
@@ -308,9 +315,9 @@ func _world() -> void:
 	env.glow_enabled = true; env.glow_intensity = 0.7; env.glow_bloom = 0.08; env.glow_hdr_threshold = 0.95; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; e.environment = env; e.name = "Env"; stage.add_child(e)
 	var sun := DirectionalLight3D.new(); sun.name = "Sun"; sun.rotation = Vector3(-0.95, 0.6, 0); sun.light_color = Color("cfdcff"); sun.light_energy = 1.3; stage.add_child(sun)
 	arena = Arena.new(); stage.add_child(arena)
-	arena.build({"id": "neon_city", "half": 20.0, "walls": [{"x": -10, "y": -10, "hx": 2.5, "hy": 2.5, "h": 4}, {"x": 10, "y": 10, "hx": 2.5, "hy": 2.5, "h": 4}, {"x": -10, "y": 3, "hx": 2, "hy": 3, "h": 3}, {"x": 10, "y": -3, "hx": 2, "hy": 3, "h": 3}], "zone_radius": 3.5}, ""); Props.light(stage, "neon_city")
+	arena.build({"id": "neon_city", "half": 20.0, "walls": [], "zone_radius": 3.5}, ""); Props.light(stage, "neon_city")
 func _quality() -> void:
-	var q: int = Prefs.data.quality; get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; get_viewport().scaling_3d_scale = [0.65, 0.85, 1.0, 1.0][q]
+	var q: int = Prefs.data.quality; var lobby_on: bool = room3d != null and room3d.visible; get_viewport().msaa_3d = Viewport.MSAA_4X if lobby_on else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; RenderingServer.directional_shadow_atlas_set_size([1024, 1536, 2048, 4096][q], true); get_viewport().mesh_lod_threshold = [6.0, 3.5, 2.0, 1.0][q]; sharp = 1.0 if lobby_on else [0.85, 1.0, 1.0, 1.0][q]; get_viewport().scaling_3d_scale = sharp
 	stage.get_node("Sun").shadow_enabled = q >= 1; stage.get_node("Env").environment.glow_enabled = q >= 1; Engine.max_fps = 60
 func _start(m: Dictionary) -> void:
 	in_match = true
@@ -318,8 +325,9 @@ func _start(m: Dictionary) -> void:
 	if arena.get_parent() == null: stage.add_child(arena)
 	arena.transform = Transform3D.IDENTITY; arena.build(m.map, m.mode); arena.around.visible = not use_ar; Props.light(stage, m.map.id); arena.weapon_info = weapon_info
 	if hud: hud.queue_free()
-	fresh(); hud = Hud.new(); hud.arena = arena; hud.theme = theme; hud.set_meta("mode", m.mode); hud.set_meta("walls", m.map.walls); hud.to_arena = _to_arena; hud.project = _project; hud.ahead = _ahead; hud.style = ("around" if Prefs.data.ar_style == 0 else "stick") if use_ar else ("look" if Prefs.data.view3d == 0 else "stick"); hud.leave_pressed.connect(_ask_leave)
-	ui.add_child(hud)
+	fresh(); if view_gun: view_gun.queue_free(); view_gun = null
+	hud = Hud.new(); hud.arena = arena; hud.theme = theme; hud.set_meta("mode", m.mode); hud.set_meta("walls", m.map.walls); hud.to_arena = _to_arena; hud.project = _project; hud.ahead = _ahead; hud.style = ("around" if Prefs.data.ar_style == 0 else "stick") if use_ar else ("stick" if Prefs.data.view3d == 2 else "look"); hud.leave_pressed.connect(_ask_leave)
+	ui.add_child(hud); if m.mode == "battle_royale": hud.pitch = -0.55
 	screen.queue_free(); screen = null
 	if use_ar: _begin_ar()
 func _to_arena(v: Vector2) -> Vector2:
@@ -331,14 +339,37 @@ func _to_arena(v: Vector2) -> Vector2:
 func _project(p: Vector3) -> Vector2:
 	if ar: return ar.project(p)
 	return cam.unproject_position(p) if not cam.is_position_behind(p) else Vector2.INF
-## Over-the-shoulder camera that slides in when a wall is behind you.
+## Three views share one camera: over the shoulder, first person, and down the sights.
+var stride := 0.0
+var view_gun: Node3D
+var view_id := ""
 func _chase(dt: float) -> void:
-	var p := arena.watched(); var look := Basis(Vector3.UP, hud.yaw) * Basis(Vector3.RIGHT, hud.pitch)
-	var back := look.z; var flat := Vector2(back.x, back.z); var want := 5.6
-	var room := arena.clear_run(Vector2(p.x, p.z), flat.normalized(), want * flat.length(), 0.35) / maxf(flat.length(), 0.01)
-	var side := look.x * minf(1.15, arena.clear_run(Vector2(p.x, p.z), Vector2(look.x.x, look.x.z).normalized(), 1.6, 0.35) * 0.7)
-	var at := p + Vector3(0, 1.25, 0) + side + back * clampf(room, 1.2, want); at.y = maxf(at.y, 0.5)
-	cam.position = at if cam.position.distance_to(at) > 9 else cam.position.lerp(at, 1 - exp(-22 * dt)); cam.basis = look; cam.fov = 66
+	var p := arena.watched(); var me: Dictionary = arena.mine; var alive: bool = me.alive; var speed := Vector2(me.vx, me.vy).length() if alive else 0.0; var air: bool = me.z > 0.05
+	stride += dt * speed * 1.35; var bob := (Vector2(sin(stride), absf(cos(stride))) * minf(speed / 7.5, 1.0) * (0.0 if air else 1.0)) if alive else Vector2.ZERO
+	var jolt := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * hud.shake * 0.006
+	var look := Basis(Vector3.UP, hud.yaw + jolt.x) * Basis(Vector3.RIGHT, hud.pitch + jolt.y); var eye := p + Vector3(0, 0.62 - (0.5 if me.crouched else 0.0), 0)
+	if alive and me.drop != "landed": _drop_cam(p, look, dt); return
+	var sniper: bool = hud.scoped and hud.gun_held() in Look.SCOPES; var first: bool = alive and (Prefs.data.view3d == 1 or sniper)
+	arena.hide_me = first; var zoom: float = hud.sight() if hud.scoped else (72.0 if first else 66.0 + (5.0 if speed > 9 else 0.0)); cam.fov = lerpf(cam.fov, zoom, 1 - exp(-16 * dt)); cam.near = 0.06
+	_view_gun(first and not sniper, dt, bob)
+	if first:
+		cam.position = eye + look * Vector3(bob.x * 0.02, bob.y * 0.035, 0) if cam.position.distance_to(eye) < 1.5 else cam.position.lerp(eye, 1 - exp(-28 * dt)); cam.basis = look * Basis(Vector3.BACK, -bob.x * 0.004); return
+	# Step to the shoulder first, then back from there, so neither move can pass through a wall.
+	var right := Vector2(look.x.x, look.x.z).normalized(); var hip := Vector2(p.x, p.z); var out := maxf(0.0, minf(0.78, arena.clear_run(hip, right, 1.4, 0.3) - 0.1)); var shoulder := hip + right * out
+	var back := look.z; var flat := Vector2(back.x, back.z); var want := (2.3 if hud.scoped else 3.9) + clampf(speed - 7.0, 0, 3) * 0.12
+	var room := arena.clear_run(shoulder, flat.normalized(), want * flat.length(), 0.28) / maxf(flat.length(), 0.01)
+	var at := Vector3(shoulder.x, eye.y + 0.18 + bob.y * 0.03, shoulder.y) + back * clampf(room - 0.1, 0.35, want) + look.x * bob.x * 0.025; at.y = maxf(at.y, 0.35)
+	arena.hide_me = room < 0.9
+	cam.position = at if cam.position.distance_to(at) > 7 or room < 1.2 else cam.position.lerp(at, 1 - exp(-20 * dt)); cam.basis = look * Basis(Vector3.BACK, -bob.x * 0.003)
+func _drop_cam(p: Vector3, look: Basis, dt: float) -> void:
+	_view_gun(false, dt, Vector2.ZERO); arena.hide_me = false; cam.fov = lerpf(cam.fov, 74.0, 1 - exp(-4 * dt)); var riding: bool = arena.mine.drop == "plane"
+	var at := p + Vector3(0, 6.0 if riding else 2.6, 0) + look.z * (24.0 if riding else (8.5 if arena.mine.drop == "parachute" else 5.0)); at.y = maxf(at.y, 0.6)
+	cam.position = at if cam.position.distance_to(at) > 40 else cam.position.lerp(at, 1 - exp(-9 * dt)); cam.basis = look
+func _view_gun(on: bool, dt: float, bob: Vector2) -> void:
+	var id := hud.gun_held()
+	if view_gun and (not on or view_id != id): view_gun.queue_free(); view_gun = null
+	if on and view_gun == null: view_gun = Node3D.new(); cam.add_child(view_gun); var g := Look.gun(id); g.rotation.y = PI / 2; g.scale = Vector3.ONE * 0.62; view_gun.add_child(g); Props.cheap(view_gun); view_id = id; view_gun.position = Vector3(0.2, -0.5, -0.4)
+	if view_gun: var rest := Vector3(0.0, -0.125, -0.3) if hud.scoped else Vector3(0.17, -0.17, -0.36); view_gun.position = view_gun.position.lerp(rest + Vector3(bob.x * 0.012, -bob.y * 0.014, hud.shake * 0.09), 1 - exp(-18 * dt)); view_gun.rotation.x = hud.shake * 0.09
 ## Angle from the player to whatever sits under the crosshair.
 func _ahead() -> float:
 	var c := ar.camera() if ar else cam; var inv := arena.global_transform.affine_inverse(); var p := arena.my_position()
@@ -371,12 +402,26 @@ func _leave_ar() -> void:
 	if arena.get_parent() == null: stage.add_child(arena)
 	arena.transform = Transform3D.IDENTITY; arena.around.visible = true
 	for g in arena.ground: g.visible = true
-	hud.style = "look" if Prefs.data.view3d == 0 else "stick"; hud.visible = true; hud.blocked = ""
+	hud.style = "stick" if Prefs.data.view3d == 2 else "look"; hud.visible = true; hud.blocked = ""
 	if screen: screen.queue_free(); screen = null
 func _end_ar() -> void:
 	if ar: ar.stop(); ar.queue_free(); ar = null
 	stage.visible = true
+## Trades a little sharpness for speed when a device falls behind, and takes it back when there is room.
+var sharp := 1.0
+var pace := 0.016
+var settle := 0.0
+var slow_for := 0.0
+func _keep_smooth(dt: float) -> void:
+	pace = lerpf(pace, minf(dt, 0.25), 0.06); settle += dt
+	if settle < 1.0: return
+	settle = 0.0; var fps := 1.0 / pace; var q: int = Prefs.data.quality; var least: float = [0.6, 0.7, 0.85, 1.0][q]; var best: float = [0.85, 1.0, 1.0, 1.0][q]
+	if fps < 38: sharp = maxf(least, sharp - 0.08)
+	elif fps > 54: sharp = minf(best, sharp + 0.04)
+	get_viewport().scaling_3d_scale = sharp; slow_for = slow_for + 1.0 if fps < 26 and sharp <= least + 0.01 else 0.0
+	if slow_for >= 4.0 and q > 0: slow_for = 0.0; Prefs.put("quality", q - 1); _quality(); hud.kills.push_front({"text": "Graphics lowered to keep things smooth", "mine": true, "left": 4.0})
 func _process(dt: float) -> void:
+	if in_match and hud: _keep_smooth(dt)
 	if in_match: cam.h_offset = 0.0
 	if ar == null:
 		if in_match and hud and hud.style == "look" and arena.drones.has(Net.me): _chase(dt)
@@ -406,6 +451,8 @@ func _close_match() -> void:
 	in_match = false; _end_ar()
 	if arena.get_parent() == null: stage.add_child(arena); arena.transform = Transform3D.IDENTITY
 	if hud: hud.queue_free(); hud = null
+	if view_gun: view_gun.queue_free(); view_gun = null
+	arena.hide_me = false
 func _exit_match() -> void: Net.leave(); _close_match(); _stop_practice(); lobby = {}; home()
 func _ask_leave() -> void:
 	var m := fresh(); var v := column(); var p := panel(v); p.custom_minimum_size = Vector2(420, 210); p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; m.add_child(p)
@@ -427,7 +474,7 @@ func _results(m: Dictionary) -> void:
 # ---- Automated play for tests: a real client against a real server ----
 func _auto(dt: float) -> void:
 	auto.t += dt
-	if auto.t > 45: print("AUTO timeout"); get_tree().quit(1)
+	if auto.t > 58: print("AUTO timeout"); get_tree().quit(1)
 	if players_box and not auto.has("seen"): auto.seen = auto.t
 	if players_box and auto.t - auto.seen > 3.5 and not auto.has("pick"): auto.pick = 1; _snap("lobby")
 	if players_box and auto.has("pick") and auto.t - auto.seen > 4 and not auto.has("ready"): auto.ready = auto.t; Net.send({"t": "ready", "ready": true})
@@ -435,6 +482,12 @@ func _auto(dt: float) -> void:
 	if not auto.has("fight"):
 		auto.fight = auto.t
 		arena.dealt.connect(func(_e, _a): auto.hits += 1); arena.hurt.connect(func(_e, _a): auto.hurt += 1; if auto.hurt in [2, 9]: _snap.call_deferred("hurt%d" % auto.hurt))
+	if arena.mine.alive and arena.mine.drop != "landed":
+		auto.fight = auto.t; hud.move = Vector2(0.3, -1).normalized(); if not auto.has("plane") and auto.t - auto.ready > 5: auto.plane = 1; _snap("a_plane")
+		if arena.mine.drop == "plane" and auto.t - auto.ready > 7: hud.touches[9] = {"button": "jump"}
+		else: hud.touches.erase(9)
+		if arena.mine.drop == "parachute" and arena.mine.z < 17 and not auto.has("chute"): auto.chute = 1; _snap("b_chute")
+		return
 	var me := arena.mine; var best := INF; var to := Vector2.ZERO
 	for d in arena.snap.drones: if d.alive and int(d.id) != Net.me: var v := Vector2(d.x - me.x, d.y - me.y); if v.length() < best: best = v.length(); to = v
 	var s := to.normalized(); var go := (s if best > 9 else s.orthogonal()) if fmod(auto.t, 5.0) < 3.6 else s.rotated(1.3)
@@ -442,8 +495,16 @@ func _auto(dt: float) -> void:
 		hud.yaw = lerp_angle(hud.yaw, -s.angle() - PI / 2, 1 - exp(-9 * dt)); hud.move = go.rotated(hud.yaw); hud.aim = Vector2.ONE if best < 16 else Vector2.ZERO
 	else: hud.move = go; hud.aim = s if best < 16 else Vector2.ZERO
 	if me.burning and not auto.has("burn"): auto.burn = 1; _snap("burning")
+	if me.alive and auto.t - auto.fight > 3 and not auto.has("scope"): auto.scope = 1; var had: String = me.primary; me.primary = "awm"; hud.scoped = true; arena.mine.primary = "awm"; _hold_scope(had)
+	if auto.t - auto.fight > 9 and not auto.has("first"): auto.first = 1; Prefs.data.view3d = 1; _then_snap("first")
 	if auto.t - auto.fight > 6 and not auto.has("mid"): auto.mid = 1; _snap("fight")
 	if auto.t - auto.fight > 22: print("AUTO done hits=%d hurt=%d kills=%d deaths=%d fps=%d" % [auto.hits, auto.hurt, me.kills, me.deaths, Engine.get_frames_per_second()]); get_tree().quit(0 if auto.hits > 0 and auto.hurt > 0 else 1)
+func _hold_scope(_had: String) -> void:
+	for i in 14: arena.mine.primary = "awm"; hud.scoped = true; await get_tree().process_frame
+	await _snap("scope"); if hud: hud.scoped = false
+func _then_snap(n: String) -> void:
+	for i in 14: await get_tree().process_frame
+	await _snap(n); Prefs.data.view3d = 0
 func _screens() -> void:
 	weapon_info = {}; Net.me = 1; lobby = {"mode": "team_deathmatch", "map": "neon_city", "bots": 3, "difficulty": "normal", "leader": 1, "players": [{"id": 1, "name": "You", "team": 1, "ready": false, "connected": true}, {"id": 2, "name": "Friend", "team": 2, "ready": true, "connected": true}]}
 	for i in 90: await get_tree().process_frame
@@ -452,12 +513,49 @@ func _screens() -> void:
 	await _snap("s3_pick"); edit_controls(); for i in 6: await get_tree().process_frame
 	await _snap("s4_controls"); settings(); for i in 6: await get_tree().process_frame
 	await _snap("s5_settings"); get_tree().quit()
+## Measures where frame time goes on the big map.
+func _perf() -> void:
+	screen.visible = false; set_process(false); _stage_on(false); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
+	var walls: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/town.json")); var t := Time.get_ticks_msec()
+	arena.build({"id": "neon_city", "half": 100.0, "walls": walls, "zone_radius": 3.5}, "battle_royale"); Props.light(stage, "neon_city"); print("PERF build %d ms, %d walls" % [Time.get_ticks_msec() - t, walls.size()])
+	cam.position = Vector3(10, 2.2, 14); cam.rotation = Vector3(-0.1, 0, 0); cam.fov = 66
+	var look := func(what: String) -> void:
+		for i in 6: await get_tree().process_frame
+		var a := Time.get_ticks_usec(); var n := 0
+		while Time.get_ticks_usec() - a < 1200000: await get_tree().process_frame; n += 1
+		print("PERF %-22s %5.1f fps  %5d draws  %7d triangles" % [what, n / 1.2, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	for q in [0, 1, 2]: Prefs.data.quality = q; _quality(); await look.call("quality %d" % q)
+	Prefs.data.quality = 1; _quality(); await look.call("everything"); await _snap("perf")
+	var sun: DirectionalLight3D = stage.get_node("Sun"); sun.shadow_enabled = false; await look.call("no shadows")
+	stage.get_node("Env").environment.glow_enabled = false; await look.call("+ no glow")
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED; await look.call("+ no msaa")
+	for c in covers_of(arena): c.visible = false
+	await look.call("+ no buildings"); arena.around.visible = false; await look.call("+ no scenery")
+	for g in arena.ground: g.visible = false
+	await look.call("+ no ground"); var env: Environment = stage.get_node("Env").environment
+	env.fog_enabled = false; await look.call("+ no fog"); env.adjustment_enabled = false; await look.call("+ no colour grading"); env.background_mode = Environment.BG_COLOR; await look.call("+ no sky"); env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; await look.call("+ plain tonemap")
+	stage.visible = false; ui.visible = false; await look.call("+ nothing at all"); get_viewport().disable_3d = true; await look.call("+ 3D off"); get_tree().quit()
+func covers_of(a: Arena) -> Array:
+	var out := []
+	for c in a.covers: out.append_array(c)
+	return out
+## Close-ups of people holding guns, for checking the grip.
+func _poses() -> void:
+	screen.visible = false; set_process(false); _stage_on(true); room3d.holder.visible = false; room3d.set_process(false); var n := 0
+	for row in [[0, "m416"], [1, "ump45"], [2, "awm"], [3, "m1911"], [4, "akm"], [6, "m1014"]]:
+		var f := Look.fighter(Color("ff8a2a"), row[1], row[0]); f.root.position.y = 1.1; room3d.add_child(f.root); cam.fov = 30; f.tree.set("parameters/legs/blend_position", Vector2.ZERO)
+		for view in [Vector3(0.35, 1.35, 3.3), Vector3(3.2, 1.5, 1.5)]:
+			cam.position = room3d.position + view; cam.look_at(room3d.position + Vector3(0.12, 1.2, 0))
+			for i in 8: Look.grip(f); await get_tree().process_frame
+			await _snap("p%02d" % n); n += 1
+		f.root.queue_free()
+	get_tree().quit()
 func _tour() -> void:
 	screen.visible = false; set_process(false)
 	for id in Look.MAPS:
-		var walls: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/maps.json"))[id]
+		var walls: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/maps.json"))[id]; for w in walls: w.kind = "building"
 		arena.build({"id": id, "half": 20.0, "walls": walls, "zone_radius": 3.5}, ""); Props.light(stage, id)
-		for k in 3: var d: Node3D = Look.drone([Look.ION, Look.HEALTH, Color("8fe6b4")][k], Look.WEAPONS.keys()[k * 3]).root; arena.add_child(d); d.position = Vector3(-3 + k * 3, 1.1, 2 - k); d.rotation.y = 0.6 * k
+		for k in 3: var d: Node3D = Look.fighter([Look.ION, Look.HEALTH, Color("8fe6b4")][k], Look.WEAPONS.keys()[k * 3], k * 19).root; arena.add_child(d); d.position = Vector3(-3 + k * 3, 1.1, 2 - k); d.rotation.y = 0.6 * k
 		cam.position = Vector3(4, 9.5, 14.5); cam.look_at(Vector3(0, 0.5, 0))
 		for i in 12: await get_tree().process_frame
 		await _snap("map_" + id)

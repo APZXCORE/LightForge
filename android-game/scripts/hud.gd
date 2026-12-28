@@ -4,12 +4,12 @@ extends Control
 signal leave_pressed
 signal picked_one(size: float)
 ## id: [bit, radius]
-const BTN := {"fire": [1, 62.0], "fire_left": [1, 50.0], "fire2": [2, 42.0], "dash": [4, 42.0], "shield": [8, 42.0], "ability": [16, 46.0], "reload": [32, 34.0], "take": [64, 42.0]}
+const BTN := {"fire": [1, 62.0], "fire_left": [1, 50.0], "fire2": [2, 42.0], "dash": [4, 42.0], "shield": [8, 42.0], "ability": [16, 46.0], "reload": [32, 34.0], "take": [64, 42.0], "jump": [128, 42.0], "crouch": [512, 40.0], "wall": [256, 42.0], "scope": [0, 44.0], "view": [0, 32.0]}
 ## Positions as shares of the screen, then scale. Zero scale hides a control.
 const PRESETS := {
-	2: {"move": [0.13, 0.74, 1.0], "aim": [0.87, 0.74, 1.0], "fire": [0.855, 0.72, 1.0], "fire_left": [0.07, 0.4, 0.0], "fire2": [0.755, 0.85, 1.0], "dash": [0.945, 0.51, 1.0], "shield": [0.865, 0.47, 1.0], "ability": [0.765, 0.63, 1.0], "reload": [0.945, 0.89, 1.0], "take": [0.67, 0.74, 1.0]},
-	3: {"move": [0.13, 0.76, 1.0], "aim": [0.87, 0.74, 1.0], "fire": [0.87, 0.74, 0.95], "fire_left": [0.075, 0.39, 1.0], "fire2": [0.775, 0.87, 1.0], "dash": [0.95, 0.52, 1.0], "shield": [0.875, 0.48, 1.0], "ability": [0.78, 0.65, 1.0], "reload": [0.955, 0.9, 1.0], "take": [0.68, 0.76, 1.0]},
-	4: {"move": [0.14, 0.77, 1.0], "aim": [0.87, 0.74, 1.0], "fire": [0.885, 0.78, 0.85], "fire_left": [0.075, 0.39, 1.1], "fire2": [0.79, 0.9, 0.95], "dash": [0.86, 0.27, 1.05], "shield": [0.95, 0.27, 1.05], "ability": [0.95, 0.46, 1.0], "reload": [0.79, 0.7, 1.0], "take": [0.69, 0.8, 1.0]}}
+	2: {"move": [0.13, 0.74, 1.0], "aim": [0.87, 0.74, 1.0], "fire": [0.855, 0.72, 1.0], "fire_left": [0.07, 0.4, 0.0], "fire2": [0.755, 0.85, 1.0], "dash": [0.945, 0.51, 1.0], "shield": [0.865, 0.47, 1.0], "ability": [0.765, 0.63, 1.0], "reload": [0.955, 0.89, 1.0], "take": [0.63, 0.72, 1.0], "jump": [0.95, 0.7, 1.0], "crouch": [0.87, 0.92, 1.0], "wall": [0.67, 0.89, 1.0], "scope": [0.78, 0.42, 1.0], "view": [0.7, 0.13, 1.0]},
+	3: {"move": [0.13, 0.76, 1.0], "aim": [0.87, 0.74, 1.0], "fire": [0.87, 0.74, 0.95], "fire_left": [0.075, 0.39, 1.0], "fire2": [0.775, 0.87, 1.0], "dash": [0.95, 0.52, 1.0], "shield": [0.875, 0.48, 1.0], "ability": [0.78, 0.65, 1.0], "reload": [0.955, 0.9, 1.0], "take": [0.64, 0.74, 1.0], "jump": [0.955, 0.71, 1.0], "crouch": [0.875, 0.93, 1.0], "wall": [0.68, 0.9, 1.0], "scope": [0.79, 0.44, 1.0], "view": [0.7, 0.13, 1.0]},
+	4: {"move": [0.14, 0.77, 1.0], "aim": [0.87, 0.74, 1.0], "fire": [0.885, 0.78, 0.85], "fire_left": [0.075, 0.39, 1.1], "fire2": [0.79, 0.9, 0.95], "dash": [0.86, 0.27, 1.05], "shield": [0.95, 0.27, 1.05], "ability": [0.95, 0.46, 1.0], "reload": [0.79, 0.7, 1.0], "take": [0.66, 0.76, 1.0], "jump": [0.96, 0.64, 1.05], "crouch": [0.89, 0.95, 0.95], "wall": [0.18, 0.3, 1.05], "scope": [0.79, 0.5, 1.05], "view": [0.7, 0.13, 1.0]}}
 var editing := false
 var layout := {}
 var held_id := ""
@@ -17,6 +17,10 @@ var chosen := "fire"
 var banner := {}
 var streak := 0
 var streak_left := 0.0
+var scoped := false
+var ducked := false
+var shake := 0.0
+var climb := 0.0
 var arena: Arena
 ## Maps a screen direction to an arena direction, following whichever camera is active.
 var to_arena: Callable
@@ -49,7 +53,13 @@ func _ready() -> void:
 	layout = PRESETS[2].duplicate(true)
 	for id in Prefs.data.layout: if layout.has(id) and Prefs.data.layout[id] is Array and Prefs.data.layout[id].size() == 3: layout[id] = Prefs.data.layout[id].duplicate()
 	if editing: mouse_filter = MOUSE_FILTER_STOP; return
-	arena.hurt.connect(_hurt); arena.dealt.connect(_dealt); arena.feed.connect(func(t, m): kills.push_front({"text": t, "mine": m, "left": 4.5}); kills.resize(mini(kills.size(), 5)))
+	arena.kick.connect(_recoil); arena.hurt.connect(_hurt); arena.dealt.connect(_dealt); arena.feed.connect(func(t, m): kills.push_front({"text": t, "mine": m, "left": 4.5}); kills.resize(mini(kills.size(), 5)))
+## The view climbs with every shot and settles again, so long bursts need controlling.
+func _recoil(id: String) -> void:
+	var k: float = {"awm": 0.075, "kar98k": 0.055, "m1014": 0.05, "akm": 0.0125, "m416": 0.0085, "aug": 0.008, "ump45": 0.0075, "mp5": 0.0055, "m1911": 0.018, "rpg7": 0.06}.get(id, 0.002)
+	if ducked: k *= 0.65
+	pitch = minf(pitch + k, 0.35); climb += k * 0.75; yaw += randf_range(-k, k) * 0.35; shake = minf(1.0, shake + k * 9.0)
+	if id in Look.SCOPES and id == "awm": scoped = false
 func _hurt(e: Dictionary, angle: float) -> void:
 	hurt_colour = Arena.kind_colour(e); hurt_flash = minf(1.0, hurt_flash + 0.25 + (e.amount + e.absorbed) / 45.0)
 	if e.burn: return
@@ -64,7 +74,7 @@ func _dealt(e: Dictionary, at: Vector3) -> void:
 
 func spot(id: String) -> Vector2: var l: Array = layout[id]; return Vector2((1.0 - l[0] if Prefs.data.left_handed else l[0]) * size.x, l[1] * size.y)
 func reach(id: String) -> float: return (BTN[id][1] if BTN.has(id) else 70.0) * layout[id][2]
-func usable(id: String) -> bool: return layout[id][2] > 0.01 and not (id in ["fire", "fire_left"] and style == "stick") and not (id == "take" and nearby == "")
+func usable(id: String) -> bool: return not (id in ["scope", "view"] and style != "look") and not (dropping() and id not in ["jump", "view"]) and layout[id][2] > 0.01 and not (id in ["fire", "fire_left"] and style == "stick") and not (id == "take" and nearby == "")
 func stick_home(which: String) -> Vector2: return spot(which)
 func preset(n: int) -> void: layout = PRESETS[n].duplicate(true); queue_redraw()
 func keep() -> void: Prefs.put("layout", layout)
@@ -92,7 +102,7 @@ func _input(e: InputEvent) -> void:
 		if not e.pressed: touches.erase(e.index); _sticks(); return
 		if Rect2(size.x - 72, 12, 60, 60).has_point(e.position): leave_pressed.emit(); return
 		if Rect2(12, 12, 190, 190).has_point(e.position): show_map = not show_map; return
-		for id in BTN: if usable(id) and e.position.distance_to(spot(id)) < reach(id) + 10: touches[e.index] = {"button": id}; return
+		for id in BTN: if usable(id) and e.position.distance_to(spot(id)) < reach(id) + 10: touches[e.index] = {"button": id}; _tap(id); return
 		var which := "move" if (e.position.x < size.x / 2) != Prefs.data.left_handed else "aim"
 		touches[e.index] = {"look": true} if which == "aim" and style != "stick" else {"stick": which, "from": e.position, "at": e.position}
 	elif e is InputEventScreenDrag and touches.has(e.index):
@@ -101,6 +111,7 @@ func _input(e: InputEvent) -> void:
 		elif style == "look" and (touches[e.index].has("look") or touches[e.index].get("button") == "fire"): turn(e.relative * 0.0052)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: turn(e.relative * 0.0026)
 	elif e is InputEventMouseButton and e.pressed and style == "look" and not OS.has_feature("mobile") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V: _tap("view")
 	elif e.is_action_pressed("ui_cancel"): Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_sticks()
 func _sticks() -> void:
@@ -112,11 +123,21 @@ func _sticks() -> void:
 		v = v.limit_length(1.0)
 		if t.stick == "move": move = v if v.length() > 0.12 else Vector2.ZERO
 		else: aim = v
-func turn(by: Vector2) -> void: yaw -= by.x * Prefs.data.look_speed; pitch = clampf(pitch - by.y * Prefs.data.look_speed * 0.7, -0.75, 0.3)
+func _tap(id: String) -> void:
+	if id == "scope" and style != "stick": scoped = not scoped; Sfx.play("tap")
+	elif id == "view": Prefs.put("view3d", 1 - Prefs.data.view3d); Sfx.play("tap")
+	elif id == "crouch": ducked = not ducked
+	elif id in ["jump", "dash"]: ducked = false
+func dropping() -> bool: return not editing and not arena.mine.is_empty() and arena.mine.alive and arena.mine.drop != "landed"
+func gun_held() -> String: return "" if arena.mine.is_empty() else arena.mine.primary
+func sight() -> float: return Look.SCOPES.get(gun_held(), 44.0)
+func turn(by: Vector2) -> void: var fine := sight() / 66.0 if scoped else 1.0; yaw -= by.x * Prefs.data.look_speed * fine; pitch = clampf(pitch - by.y * Prefs.data.look_speed * 0.7 * fine, -0.75, 0.35)
 func _exit_tree() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 func _process(dt: float) -> void:
 	clock += dt; streak_left -= dt
 	if editing: queue_redraw(); return
+	var ease_down := minf(climb, climb * 5.0 * dt); climb -= ease_down; pitch -= ease_down; shake = maxf(0.0, shake - dt * 5.0)
+	if not arena.mine.is_empty() and not arena.mine.alive: scoped = false; ducked = false
 	if not banner.is_empty(): banner.left -= dt; if banner.left <= 0: banner = {}
 	hit_flash = maxf(0, hit_flash - dt * 5); hurt_flash = maxf(0, hurt_flash - dt * 1.8)
 	for a in [marks, numbers, kills]:
@@ -133,12 +154,12 @@ func _process(dt: float) -> void:
 	if not OS.has_feature("mobile"):
 		var keys := Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)), int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
 		if keys != Vector2.ZERO: m = keys.normalized()
-		for k in {KEY_SHIFT: 4, KEY_Q: 8, KEY_E: 16, KEY_R: 32, KEY_F: 2, KEY_G: 64}: if Input.is_physical_key_pressed(k): bits |= {KEY_SHIFT: 4, KEY_Q: 8, KEY_E: 16, KEY_R: 32, KEY_F: 2, KEY_G: 64}[k]
-	for t in touches.values(): if t.has("button"): bits |= BTN[t.button][0]
+		for k in {KEY_SHIFT: 4, KEY_Q: 8, KEY_E: 16, KEY_R: 32, KEY_F: 2, KEY_G: 64, KEY_SPACE: 128, KEY_X: 256, KEY_CTRL: 512}: if Input.is_physical_key_pressed(k): bits |= {KEY_SHIFT: 4, KEY_Q: 8, KEY_E: 16, KEY_R: 32, KEY_F: 2, KEY_G: 64, KEY_SPACE: 128, KEY_X: 256, KEY_CTRL: 512}[k]
+	for t in touches.values(): if t.has("button") and t.button != "crouch": bits |= BTN[t.button][0]
 	if style != "stick":
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): bits |= 1
-			if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): bits |= 2
+			scoped = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		if a.length() > 0.45: bits |= 1
 		aim_angle = ahead.call()
 		if bits & 3: aim_angle = _assist(aim_angle)
@@ -147,6 +168,7 @@ func _process(dt: float) -> void:
 	elif m.length() > 0.2 and bits & 18 == 0: aim_angle = to_arena.call(m).angle()
 	elif bits & 18: aim_angle = _assist(aim_angle)
 	if a.length() > 0.45: bits |= 1
+	if ducked: bits |= 512
 	Net.input(to_arena.call(m) if m != Vector2.ZERO else m, aim_angle, bits)
 ## Nudges aim onto an enemy that is already nearly lined up. It only changes what this player asks for.
 func _assist(a: float) -> float:
@@ -175,6 +197,7 @@ func _draw() -> void:
 	if editing: _draw_editor(); return
 	if arena.mine.is_empty(): return
 	var me := arena.mine; var c := size / 2
+	if scoped and me.alive and gun_held() in Look.SCOPES: _scope()
 	_edges(me)
 	for m in marks:
 		var d := on_screen(m.angle); var a := d.angle(); var alpha: float = minf(1.0, m.left * 1.4); var r := minf(size.x, size.y) * 0.31; var w: float = 0.2 + m.power * 0.22
@@ -184,8 +207,9 @@ func _draw() -> void:
 	for n in numbers:
 		var p: Vector2 = project.call(arena.to_global(n.at)) if project.is_valid() else Vector2.INF
 		if p.is_finite(): words(p + Vector2(n.drift * (1 - n.left), -46 * (1 - n.left)), str(int(ceil(n.value))), 25 + int(minf(n.value, 60) / 4), Color(n.colour, minf(1, n.left * 2)), true)
-	if me.alive and style != "stick": _crosshair(c)
-	elif me.alive:
+	if dropping(): _drop_view(c)
+	elif me.alive and style != "stick": if not (scoped and gun_held() in Look.SCOPES): _crosshair(c)
+	if me.alive and style == "stick":
 		var at: Vector2 = project.call(arena.to_global(arena.my_position())) if project.is_valid() else Vector2.INF
 		if at.is_finite():
 			var d := on_screen(aim_angle)
@@ -252,8 +276,9 @@ func _controls(me: Dictionary) -> void:
 	for id in BTN:
 		if not usable(id): continue
 		if id == "take": words(spot(id) - Vector2(0, reach(id) + 10), Look.WEAPONS[nearby][0], 22, Look.WEAPONS[nearby][1], true)
-		var cd: float = me.dash_cd if id == "dash" else (me.ability_cd if id == "ability" else 0.0)
-		knob(id, touches.values().any(func(t): return t.get("button") == id), cd, 2.5 if id == "dash" else 20.0)
+		var cd: float = me.dash_cd if id == "dash" else (me.ability_cd if id == "ability" else (me.wall_cd if id == "wall" and me.walls == 0 else 0.0))
+		knob(id, touches.values().any(func(t): return t.get("button") == id) or (id == "scope" and scoped) or (id == "crouch" and ducked), cd, 2.5 if id == "dash" else (11.0 if id == "wall" else 20.0))
+		if id == "wall" and me.walls > 0: words(spot(id) + Vector2(reach(id) * 0.55, reach(id) * 0.95), str(int(me.walls)), 24, Color("bfe9ff"))
 func knob(id: String, down: bool, cd := 0.0, most := 1.0) -> void:
 	var p := spot(id); var r := reach(id) * (0.93 if down else 1.0); var a: float = Prefs.data.hud_alpha; var hot := id in ["fire", "fire_left"]; var c := Color("ffb02e") if hot else Color.WHITE
 	draw_circle(p, r, Color(0.75, 0.25, 0.02, 0.55 * a) if hot else Color(0.04, 0.04, 0.05, 0.5 * a)); if down: draw_circle(p, r, Color(1, 0.6, 0.15, 0.5 * a))
@@ -271,6 +296,11 @@ func icon(id: String, p: Vector2, s: float, c: Color) -> void:
 		"shield": poly.call([Vector2(0, -0.9), Vector2(0.75, -0.6), Vector2(0.68, 0.2), Vector2(0, 0.95), Vector2(-0.68, 0.2), Vector2(-0.75, -0.6)])
 		"ability": poly.call([Vector2(0.2, -0.95), Vector2(-0.6, 0.15), Vector2(-0.08, 0.15), Vector2(-0.22, 0.95), Vector2(0.6, -0.2), Vector2(0.06, -0.2)])
 		"reload": draw_arc(p, s * 0.7, 0.4, TAU - 0.5, 28, c, s * 0.24, true); poly.call([Vector2(0.95, -0.75), Vector2(0.95, 0.05), Vector2(0.25, -0.2)])
+		"jump": poly.call([Vector2(0, -0.95), Vector2(0.65, -0.25), Vector2(0.28, -0.25), Vector2(0.28, 0.45), Vector2(-0.28, 0.45), Vector2(-0.28, -0.25), Vector2(-0.65, -0.25)]); draw_line(p + Vector2(-0.6, 0.8) * s, p + Vector2(0.6, 0.8) * s, c, s * 0.18, true)
+		"crouch": draw_circle(p + Vector2(0.1, -0.62) * s, s * 0.24, c); draw_polyline(PackedVector2Array([p + Vector2(0.05, -0.3) * s, p + Vector2(-0.3, 0.2) * s, p + Vector2(0.35, 0.25) * s, p + Vector2(0.2, 0.85) * s]), c, s * 0.24, true); draw_line(p + Vector2(-0.6, 0.85) * s, p + Vector2(0.65, 0.85) * s, c, s * 0.14, true)
+		"view": draw_string(bold, p + Vector2(-s * 0.72, s * 0.42), "3RD" if Prefs.data.view3d == 0 else "1ST", HORIZONTAL_ALIGNMENT_LEFT, -1, int(s * 1.2), c)
+		"wall": for q in [[-0.8, -0.75, 0.75], [0.05, -0.75, 0.75], [-0.8, -0.2, 0.35], [-0.35, -0.2, 0.75], [0.5, -0.2, 0.3], [-0.8, 0.35, 0.75], [0.05, 0.35, 0.75]]: draw_rect(Rect2(p + Vector2(q[0], q[1]) * s, Vector2(q[2], 0.45) * s), Color("bfe9ff", c.a))
+		"scope": draw_arc(p, s * 0.72, 0, TAU, 40, c, s * 0.14, true); for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: draw_line(p + d * s * 0.3, p + d * s, c, s * 0.12, true)
 		"take": poly.call([Vector2(-0.24, -0.9), Vector2(0.24, -0.9), Vector2(0.24, -0.1), Vector2(0.65, -0.1), Vector2(0, 0.6), Vector2(-0.65, -0.1), Vector2(-0.24, -0.1)]); draw_line(p + Vector2(-0.75, 0.85) * s, p + Vector2(0.75, 0.85) * s, c, s * 0.2, true)
 func _draw_editor() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.045, 0.05, 0.96))
@@ -282,7 +312,7 @@ func _draw_editor() -> void:
 		if off: layout[id][2] = 0.8
 		if id == "move": var r := reach(id); draw_circle(spot(id), r, Color(1, 1, 1, 0.12)); draw_arc(spot(id), r, 0, TAU, 48, Color(1, 1, 1, 0.6), 2, true); draw_circle(spot(id), r * 0.42, Color(1, 1, 1, 0.35))
 		else: knob(id, false)
-		words(spot(id) + Vector2(0, reach(id) + 24), {"move": "Move", "fire": "Fire", "fire_left": "Left fire", "fire2": "Alt weapon", "dash": "Dash", "shield": "Shield", "ability": "Power", "reload": "Reload", "take": "Pick up"}[id] + (" (off, tap to add)" if off else ""), 20, Color("ffc53a") if id == chosen else Color(1, 1, 1, 0.75), true)
+		words(spot(id) + Vector2(0, reach(id) + 24), {"move": "Move", "fire": "Fire", "fire_left": "Left fire", "fire2": "Alt weapon", "dash": "Dash", "shield": "Shield", "ability": "Power", "reload": "Reload", "take": "Pick up", "jump": "Jump", "crouch": "Crouch", "wall": "Ice wall", "scope": "Scope", "view": "1st / 3rd person"}[id] + (" (off, tap to add)" if off else ""), 20, Color("ffc53a") if id == chosen else Color(1, 1, 1, 0.75), true)
 		if id == chosen: draw_arc(spot(id), reach(id) + 7, 0, TAU, 48, Color("ffc53a"), 3, true)
 		if off: layout[id][2] = 0.0
 func _banner(c: Vector2) -> void:
@@ -294,22 +324,51 @@ func _banner(c: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(c.x - w + 18, y - 26), Vector2(c.x + w + 18, y - 26), Vector2(c.x + w - 18, y + 30), Vector2(c.x - w - 18, y + 30)]), Color(0.82, 0.24, 0.03, 0.92 * a))
 	var sz := int(46 * pop); var tw := bold.get_string_size(banner.top, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 	draw_string_outline(bold, Vector2(c.x - tw / 2, y + 18), banner.top, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 12, Color(0.25, 0.05, 0, a)); draw_string(bold, Vector2(c.x - tw / 2, y + 18), banner.top, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1, 0.95, 0.8, a)); words(Vector2(c.x, y + 58), banner.who, 26, Color(1, 1, 1, a), true)
+func _drop_view(c: Vector2) -> void:
+	var me := arena.mine; var riding: bool = me.drop == "plane"; var line := "JUMP WHEN YOU SEE YOUR SPOT" if riding else ("STEER TO YOUR LANDING" if me.drop == "parachute" else "FREE FALL. PARACHUTE OPENS LOW")
+	words(Vector2(c.x, size.y * 0.24), line, 32, Color("ffc53a"), true); words(Vector2(c.x, size.y * 0.24 + 34), "%d m up" % int(me.z), 24, Color.WHITE, true)
+	if usable("jump"): draw_arc(spot("jump"), reach("jump") + 9 + sin(clock * 6) * 4, 0, TAU, 40, Color("ffc53a"), 4, true)
+	var x := size.x * 0.955; var t := size.y * 0.26; draw_line(Vector2(x, t), Vector2(x, t + 150), Color(1, 1, 1, 0.5), 3); draw_circle(Vector2(x, t + 150 * (1.0 - clampf(me.z / 75.0, 0, 1))), 7, Color("ffc53a"))
+## The big island gets a map that follows you; small arenas show everything.
 func _map(me: Dictionary) -> void:
-	var o := Vector2(107, 107); var k := 88.0 / arena.half
+	var wide := arena.half > 60; var near := 50.0 if not dropping() else arena.half; var o := Vector2(107, 107); var k := 88.0 / (near if wide else arena.half); var mid := Vector2(me.x, me.y) if wide and not dropping() else Vector2.ZERO; var shown := func(p: Vector2) -> bool: return absf(p.x) < 90 and absf(p.y) < 90
 	draw_rect(Rect2(14, 14, 186, 186), Color(0.03, 0.04, 0.09, 0.6)); draw_rect(Rect2(14, 14, 186, 186), Color(1, 1, 1, 0.16), false, 1.5)
-	for w in get_meta("walls", []): draw_rect(Rect2(o + Vector2(w.x - w.hx, w.y - w.hy) * k, Vector2(w.hx, w.hy) * 2 * k), Color(1, 1, 1, 0.24))
-	if arena.snap.objective.safe != null: draw_arc(o, minf(arena.snap.objective.safe[2] * k, 92), 0, TAU, 48, Look.ION, 2, true); draw_arc(o, minf(arena.snap.objective.safe[3] * k, 92), 0, TAU, 48, Color(1, 1, 1, 0.5), 1, true)
-	for p in arena.snap.pickups: if p.ready: draw_circle(o + Vector2(p.x, p.y) * k, 3, {"health": Color("7ce0b0"), "armor": Look.ARMOUR, "energy": Look.SHIELD, "weapon": Color(1, 1, 1, 0.45)}[p.kind])
+	for w in get_meta("walls", []):
+		if w.kind in ["tree", "car", "crate"] and wide: continue
+		var q := Rect2((Vector2(w.x - w.hx, w.y - w.hy) - mid) * k, Vector2(w.hx, w.hy) * 2 * k).intersection(Rect2(-91, -91, 182, 182)); if q.has_area(): draw_rect(Rect2(q.position + o, q.size), Color(1, 1, 1, 0.3))
+	if arena.snap.objective.safe != null:
+		for pair in [[2, Look.ION, 2.0], [3, Color(1, 1, 1, 0.6), 1.0]]:
+			var pts := PackedVector2Array(); var rad: float = arena.snap.objective.safe[pair[0]] * k
+			for a in 73: var p := Vector2.from_angle(a * TAU / 72) * rad - mid * k; if shown.call(p): pts.append(p + o)
+			for a in pts.size() - 1: if pts[a].distance_to(pts[a + 1]) < rad * 0.12 + 1: draw_line(pts[a], pts[a + 1], pair[1], pair[2], true)
+	for p in arena.snap.pickups:
+		var at := (Vector2(p.x, p.y) - mid) * k
+		if p.ready and shown.call(at) and not dropping(): draw_circle(at + o, 2.6, {"health": Color("7ce0b0"), "armor": Look.ARMOUR, "energy": Look.SHIELD, "weapon": Color(1, 1, 1, 0.5)}[p.kind])
+	if arena.snap.objective.plane != null: var l: Array = arena.snap.objective.plane; var way := Vector2.from_angle(l[3]); draw_dashed_line(o - way * 81, o + way * 81, Color(1, 1, 1, 0.5), 2, 6); draw_circle(o + Vector2(l[0], l[1]) * k, 5, Color("ffc53a"))
 	for d in arena.snap.drones:
-		if not d.alive: continue
-		var at := o + Vector2(d.x, d.y) * k; var f := Vector2.from_angle(d.aim)
-		draw_colored_polygon(PackedVector2Array([at + f * 7, at - f * 4 + f.orthogonal() * 4.5, at - f * 4 - f.orthogonal() * 4.5]), Look.side(int(d.team), int(d.id), Net.me, int(me.team)))
+		# Rivals stay off the map in battle royale, like real scouting.
+		if not d.alive or (arena.royale and int(d.id) != Net.me and (int(d.team) == 0 or d.team != me.team) and not d.exposed): continue
+		var at := (Vector2(d.x, d.y) - mid) * k; if not shown.call(at): continue
+		var f := Vector2.from_angle(d.aim); at += o
+		draw_colored_polygon(PackedVector2Array([at + f * 8, at - f * 5 + f.orthogonal() * 5, at - f * 5 - f.orthogonal() * 5]), Look.side(int(d.team), int(d.id), Net.me, int(me.team)))
+
+func _scope() -> void:
+	var c := size / 2 + Vector2(sin(clock * 1.1), cos(clock * 1.7)) * (2.0 if ducked else 5.0); var rad := size.y * 0.44; var ink := Color(0.01, 0.01, 0.012)
+	draw_arc(c, rad + size.x * 0.5, 0, TAU, 128, ink, size.x, false)
+	for k in 7: draw_arc(c, rad - k * 5, 0, TAU, 96, Color(0, 0, 0, 0.42 - k * 0.06), 6, true)
+	draw_arc(c, rad, 0, TAU, 128, Color(0.16, 0.17, 0.18), 5, true)
+	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN, Vector2.UP]:
+		draw_line(c + d * 9, c + d * rad, ink, 1.6, true); draw_line(c + d * rad * 0.5, c + d * rad, ink, 6.0)
+		for k in range(1, 6): var at: Vector2 = c + d * rad * 0.09 * k; var w := 9.0 if k % 2 == 0 else 5.0; draw_line(at - d.orthogonal() * w, at + d.orthogonal() * w, ink, 1.6, true)
+	draw_circle(c, 2.4, Color(1, 0.12, 0.08)); var dist := arena.clear_run(Vector2(arena.mine.x, arena.mine.y), Vector2.from_angle(aim_angle), 99.0, 0.0)
+	words(c + Vector2(rad * 0.52, rad * 0.3), "%d m" % int(dist), 24, Color(1, 0.35, 0.25)); words(c + Vector2(-rad * 0.68, rad * 0.3), "%dx" % (8 if gun_held() == "awm" else 4), 24, Color(1, 0.35, 0.25))
+	if hit_flash > 0: for q in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: draw_line(c + q * 14, c + q * 26, Color(1, 0.2, 0.15, hit_flash), 4, true)
 func _crosshair(c: Vector2) -> void:
 	var hot := false; var me := arena.mine
 	for d in arena.snap.drones:
 		if d.alive and int(d.id) != Net.me and (int(d.team) == 0 or d.team != me.team):
 			var to := Vector2(d.x - me.x, d.y - me.y); if absf(angle_difference(aim_angle, to.angle())) < 0.9 / maxf(to.length(), 1.0) and arena.clear_run(Vector2(me.x, me.y), to.normalized(), to.length(), 0.0) >= to.length() - 0.1: hot = true
-	var col := Look.HEALTH if hot else Color.WHITE; var gap := 9.0 + hit_flash * 7.0
+	var col := Look.HEALTH if hot else Color.WHITE; var gap := (5.0 if scoped else 9.0) + shake * 16.0
 	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: draw_line(c + d * gap, c + d * (gap + 11), Color(0, 0, 0, 0.5), 5); draw_line(c + d * gap, c + d * (gap + 11), col, 2.5, true)
 	draw_circle(c, 2.2, col)
 	if hit_flash > 0: for q in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: draw_line(c + q * 13, c + q * 23, Color(1, 1, 1, hit_flash), 3.5, true)
