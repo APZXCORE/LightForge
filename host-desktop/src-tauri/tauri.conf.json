@@ -8,5 +8,5 @@
     "windows": [{ "title": "LIGHTFORGE HOST", "width": 1240, "height": 800, "minWidth": 1020, "minHeight": 660, "center": true, "backgroundColor": "#0a0c16" }],
     "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost" }
   },
-  "bundle": { "active": true, "targets": ["nsis", "msi"], "icon": ["icons/icon.png", "icons/icon.ico"], "externalBin": ["binaries/lightforge-server"], "licenseFile": "../../LICENSE", "publisher": "LIGHTFORGE contributors", "windows": { "nsis": { "installMode": "currentUser" } } }
+  "bundle": { "active": true, "targets": ["nsis", "msi"], "icon": ["icons/icon.png", "icons/icon.ico"], "externalBin": ["binaries/lightforge-server"], "resources": { "../../THIRD_PARTY.md": "THIRD_PARTY.md" }, "licenseFile": "../../LICENSE", "publisher": "LIGHTFORGE contributors", "windows": { "nsis": { "installMode": "currentUser" } } }
 }

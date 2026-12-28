@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["shared-protocol", "game-sim", "dedicated-server", "offline-practice"]
+members = ["shared-protocol", "game-sim", "dedicated-server", "offline-practice", "host-desktop/src-tauri"]
+# `cargo build` and `cargo test` cover these; the app and the phone engine have their own scripts.
+default-members = ["shared-protocol", "game-sim", "dedicated-server"]
 
 [workspace.package]
 version = "0.1.0"

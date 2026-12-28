@@ -6,7 +6,19 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 
 ![Lobby](documentation/images/lobby.png)
 
-> **Early development.** There is no download yet. The table below says what works today and what does not.
+## Download
+
+| | |
+| --- | --- |
+| **[Android APK](https://github.com/APZXCORE/LightForge/raw/downloads/LIGHTFORGE-Android.apk)** (45 MB) | The game. Android 10 or newer, 64-bit |
+| **[Windows Host installer](https://github.com/APZXCORE/LightForge/raw/downloads/LIGHTFORGE-Host-Setup.exe)** (5 MB) | The server app |
+| [Windows Host, portable](https://github.com/APZXCORE/LightForge/raw/downloads/LIGHTFORGE-Host-Portable.zip) | Same app, no install |
+
+**To play:** install Host on a Windows laptop and press **Start server**. On **Network**, press **Allow through firewall**. Install the APK on each phone, join the same Wi-Fi, open the game and tap your server. If it is not listed, type the address and port that Host shows.
+
+![LIGHTFORGE Host](documentation/images/host.png)
+
+> **Early test version, 0.1.0.** The APK has been built and checked but **not yet run on a phone**. Windows may warn that the installer is from an unknown publisher, because it is not signed with a paid certificate.
 
 ## What is in it
 
@@ -28,8 +40,9 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 | Server: rooms, 4v4 teams, reconnecting, LAN discovery, match history | Working, tested with real network clients |
 | 3D game client | Playable from the Godot editor on Windows. Lowers its own graphics on slow machines |
 | AR mode | Runs with a simulated camera on a computer. **Not yet run on a phone** |
-| Android APK | Build script written, APK not built yet |
-| LIGHTFORGE HOST Windows app | Interface builds. The app itself is not finished |
+| Android APK | Built, signed with a test key. **Not yet run on a phone** |
+| LIGHTFORGE HOST Windows app | Working. Every page and the main controls were tested on Windows with a connected player |
+| Joining by QR code | Host shows the code, but the game cannot scan it yet. Tap the server or type its address |
 | Ranked play | Not started |
 
 ## Run it from source
@@ -77,8 +90,10 @@ They play complete bot matches in every mode on every map, check weapon balance,
 | `shared-protocol` | Messages between phone and server, and the AR alignment maths |
 | `dedicated-server` | Rooms, joining, discovery, history. Decides every hit and score |
 | `android-game` | The Godot game |
-| `host-desktop` | LIGHTFORGE HOST, the Windows app (in progress) |
-| `offline-practice` | Runs the same rules inside the game, without a server (in progress) |
+| `host-desktop` | LIGHTFORGE HOST, the Windows app |
+| `offline-practice` | Runs the same rules inside the game, for solo play without a server |
+
+Build the APK with `scripts/build-android.sh` and the Windows app with `scripts/build-host.sh`.
 
 To add a weapon or map, start in `game-sim/src/data.rs`.
 

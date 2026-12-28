@@ -4,13 +4,13 @@ import { app, clock, type Config, label, MAPS, type Match, MODES, type Prefs, ty
 import { CopyRow, Empty, Field, Page, Panel, Toggle, Trace, useHost } from "./ui";
 
 const HOW: Record<string, string> = {
+  team_deathmatch: "Azure against Ember, four on each side. Bots fill empty places.",
   free_for_all: "Everyone for themselves. First to the score limit, or the leader when time runs out.",
-  team_deathmatch: "Azure against Ember. Eliminations count for the team.",
   core_rush: "Grab the energy core and keep hold of it. You score every second you carry it, but you move slower.",
   king_of_the_arena: "Hold the centre alone to score. Nobody scores while it is contested.",
   survival: "Ten waves of rogue drones, together. The run ends if every player is down at once.",
   infection: "One drone turns. Its touch converts others. Survivors win if anyone lasts until time is up.",
-  battle_royale: "One life. Drop in with a basic blaster, find better weapons and stay inside the shrinking zone. Last one standing wins. Best with 8 or more bots.",
+  battle_royale: "One life. Jump from the plane, land by parachute, find weapons and beat the closing zone on a 200 m island. Last one standing wins. Best with 11 to 23 bots.",
   reactor_defense: "Eight waves head for the reactor in the centre. Keep it standing.",
 };
 const LOOK: Record<string, [string, string, string]> = {
@@ -26,7 +26,7 @@ function SettingsForm({ value, onChange }: { value: Settings; onChange: (s: Sett
   const num = (k: "bots" | "max_players" | "time_limit" | "score_limit", min: number, max: number) => <input type="number" min={min} max={max} value={value[k]} onChange={set(k)} />;
   return <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
     <Field label="Game mode">{pick("mode", MODES)}</Field><Field label="Map">{pick("map", MAPS)}</Field><Field label="Bot difficulty">{pick("difficulty", SKILLS)}</Field>
-    <Field label="Player limit">{num("max_players", 1, 16)}</Field><Field label="Bots">{num("bots", 0, 12)}</Field><Field label="Match length (seconds)">{num("time_limit", 30, 3600)}</Field><Field label="Score limit">{num("score_limit", 1, 999)}</Field>
+    <Field label="Player limit">{num("max_players", 1, 16)}</Field><Field label="Bots">{num("bots", 0, 24)}</Field><Field label="Match length (seconds)">{num("time_limit", 30, 3600)}</Field><Field label="Score limit">{num("score_limit", 1, 999)}</Field>
   </div>;
 }
 
@@ -87,7 +87,7 @@ function PlayerTable({ room }: { room: Room }) {
   if (!room.players.length) return <Empty>No one has joined yet. Scan the code with a phone to be first.</Empty>;
   return <table className="w-full text-left"><thead className="text-[13px] text-mist"><tr>{["Player", "Team", "Status", "Ping", "K / D / A", "Joined", ""].map(h => <th key={h} className="pb-2 font-medium">{h}</th>)}</tr></thead>
     <tbody>{room.players.map(p => <tr key={p.id} className="border-t border-white/8"><td className="py-2.5 font-semibold">{p.name} <span className="font-normal text-mist">#{p.id}</span></td>
-      <td>{["None", "Azure", "Ember"][p.team]}</td><td>{!p.connected ? <span className="text-ember">Reconnecting</span> : room.in_match ? "Playing" : p.ready ? <span className="text-leaf">Ready</span> : "In lobby"}{p.calibrated && <span className="text-mist">, aligned</span>}</td>
+      <td>{["", "Azure", "Ember"][p.team]}</td><td>{!p.connected ? <span className="text-ember">Reconnecting</span> : room.in_match ? "Playing" : p.ready ? <span className="text-leaf">Ready</span> : "In lobby"}{p.calibrated && <span className="text-mist">, aligned</span>}</td>
       <td className={p.ping_ms > 120 ? "text-ember" : ""}>{p.connected ? `${p.ping_ms} ms` : ""}</td><td>{p.kills === null ? "" : `${p.kills} / ${p.deaths} / ${p.assists}`}</td><td className="text-mist">{new Date(p.joined).toLocaleTimeString([], { timeStyle: "short" })}</td>
       <td className="text-right"><button className="btn" aria-label={`Remove ${p.name}`} title="Remove from room" onClick={() => act(() => server("DELETE", `/admin/rooms/${room.id}/players/${p.id}`), `${p.name} removed`)}><UserX size={15} /></button></td></tr>)}</tbody></table>;
 }
