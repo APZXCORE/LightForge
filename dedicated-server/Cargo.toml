@@ -1,0 +1,21 @@
+[package]
+name = "lightforge-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lightforge-protocol = { path = "../shared-protocol" }
+lightforge-sim = { path = "../game-sim" }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "ws", "query"] }
+tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+getrandom = "0.4"
+if-addrs = "0.15"
+rusqlite = { version = "0.44", features = ["bundled"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.30"

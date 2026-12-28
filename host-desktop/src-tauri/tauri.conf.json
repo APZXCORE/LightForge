@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "LIGHTFORGE Host",
+  "version": "0.1.0",
+  "identifier": "io.github.apzxcore.lightforge.host",
+  "build": { "beforeDevCommand": "npm run dev", "beforeBuildCommand": "npm run build", "devUrl": "http://localhost:1420", "frontendDist": "../dist" },
+  "app": {
+    "windows": [{ "title": "LIGHTFORGE HOST", "width": 1240, "height": 800, "minWidth": 1020, "minHeight": 660, "center": true, "backgroundColor": "#0a0c16" }],
+    "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost" }
+  },
+  "bundle": { "active": true, "targets": ["nsis", "msi"], "icon": ["icons/icon.png", "icons/icon.ico"], "externalBin": ["binaries/lightforge-server"], "licenseFile": "../../LICENSE", "publisher": "LIGHTFORGE contributors", "windows": { "nsis": { "installMode": "currentUser" } } }
+}

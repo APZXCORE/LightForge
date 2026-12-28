@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = ["shared-protocol", "game-sim", "dedicated-server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# No debug info keeps builds quick and small; the simulation is optimised so full bot matches test fast.
+[profile.dev]
+debug = false
+
+[profile.dev.package.lightforge-sim]
+opt-level = 2
