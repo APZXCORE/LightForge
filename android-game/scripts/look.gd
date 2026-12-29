@@ -104,12 +104,12 @@ static func shot(id: String) -> Node3D:
 		_: part(n, tube(0.018, 0.018, 1.5, 5), beam(Color("fff0b0")), Vector3(-0.6, 0, 0), side); part(n, tube(0.05, 0.01, 1.9, 5), beam(Color("ffb347"), 0.4), Vector3(-0.7, 0, 0), side)
 	return n
 
-const PEOPLE := [["Female_Soldier", "NOVA", "Field soldier"], ["Male_Swat", "BRIGGS", "Assault team"], ["Female_Punk", "RIOT", "Street punk"], ["Male_Casual_Hoodie", "ACE", "Hoodie"], ["Female_Casual", "MIKA", "Off duty"], ["Male_Punk", "SPIKE", "Street punk"],
-	["Female_SciFi", "ORBIT", "Test pilot"], ["Male_Spacesuit", "COMET", "Spacesuit"], ["Female_Adventurer", "SAGE", "Explorer"], ["Male_Adventurer", "RANGER", "Explorer"], ["Female_Suit", "VALE", "Black tie"], ["Male_Suit", "KNOX", "Black tie"]]
+const PEOPLE := [["Military_Female_01", "NOVA", "Field soldier"], ["Military_Male_03", "BRIGGS", "Assault team"], ["Police_Female_01", "RIOT", "Tactical police"], ["Male_Adult_05", "ACE", "Off duty"], ["Female_Adult_01", "MIKA", "Off duty"], ["Security_Male_01", "SPIKE", "Security"],
+	["Pilot_Female_01", "ORBIT", "Pilot"], ["Pilot_Male_01", "COMET", "Pilot"], ["Security_Female_01", "SAGE", "Night guard"], ["Military_Male_06", "RANGER", "Scout"], ["Fire_Female_01", "VALE", "Fire crew"], ["Police_Male_03", "KNOX", "Officer"]]
 ## Outfit colours: name, tint, how strongly it takes over.
 const OUTFITS := [["Original", Color.WHITE, 0.0], ["Midnight", Color("1b2340"), 0.75], ["Crimson", Color("b3202a"), 0.65], ["Arctic", Color("e6eef7"), 0.7], ["Golden", Color("e0a526"), 0.7], ["Jungle", Color("3f6b35"), 0.65], ["Violet", Color("7a3cc8"), 0.65], ["Blackout", Color("121214"), 0.85]]
 const CARRIED := ["knife", "crossbow", "sword", "shield", "axe", "mug", "staff", "wand", "spellbook", "throwable", "blade", "arrow", "pistol"]
-const UPPER := ["abdomen", "torso", "chest", "spine", "neck", "shoulder", "upperarm", "lowerarm", "wrist", "hand", "head", "elbow", "index", "middle", "ring", "pinky", "thumb"]
+const UPPER := ["abdomen", "torso", "chest", "spine", "neck", "shoulder", "upperarm", "lowerarm", "wrist", "hand", "head", "elbow", "index", "middle", "ring", "pinky", "little", "thumb"]
 static func each(n: Node, go: Callable) -> void:
 	go.call(n)
 	for c in n.get_children(): each(c, go)
@@ -117,12 +117,12 @@ static func dress(m: MeshInstance3D, outfit: int) -> void:
 	if outfit <= 0 or outfit >= OUTFITS.size(): return
 	for i in m.mesh.get_surface_count():
 		var was = m.mesh.surface_get_material(i)
-		if not was is StandardMaterial3D or ["skin", "hair", "eye", "face", "teeth", "eyebrow", "lips"].any(func(w): return was.resource_name.to_lower().contains(w)): continue
+		if not was is StandardMaterial3D or ["skin", "hair", "head", "opacity", "eye", "face", "teeth", "eyebrow", "lips"].any(func(w): return was.resource_name.to_lower().contains(w)): continue
 		var now: StandardMaterial3D = was.duplicate(); var o: Array = OUTFITS[outfit]; var c: Color = was.albedo_color; now.albedo_color = c.lerp(Color(o[1].r, o[1].g, o[1].b).lightened(c.get_luminance() * 0.35), o[2]); if outfit == 4: now.metallic = 0.6; now.roughness = 0.35
 		m.set_surface_override_material(i, now)
 ## A person facing +X. Legs follow movement while the upper body keeps aiming.
 static func fighter(c: Color, weapon: String, avatar: int, skeleton := false) -> Dictionary:
-	var root := Node3D.new(); var trim := team_glow(c); var body := Props.load_model("res://assets/models/people/%s.glb" % ("Skeleton_Minion" if skeleton else PEOPLE[(avatar & 15) % PEOPLE.size()][0]))
+	var root := Node3D.new(); var trim := team_glow(c); var body := Props.load_model("res://assets/models/people/Skeleton_Minion.glb" if skeleton else "res://assets/models/fighters/%s.scn" % PEOPLE[(avatar & 15) % PEOPLE.size()][0])
 	var turn := Node3D.new(); turn.rotation.y = PI / 2; turn.position.y = -1.1; root.add_child(turn); turn.add_child(body)
 	var found := {}
 	each(body, func(n):
@@ -131,12 +131,15 @@ static func fighter(c: Color, weapon: String, avatar: int, skeleton := false) ->
 		if n is MeshInstance3D:
 			if CARRIED.any(func(w): return n.name.to_lower().contains(w)): n.visible = false
 			else: dress(n, avatar >> 4))
-	var tall := Props.bounds(body).size.y; turn.scale = Vector3.ONE * (1.9 / clampf(tall, 0.5, 6.0))
+	var tall := Props.bounds(body).size.y; var human: int = found.bones.find_bone("Head")
+	# A skinned mesh reports the size of its flat pattern, so measure these by their bones.
+	if human >= 0 and not skeleton: tall = found.bones.get_bone_global_rest(human).origin.y * 1.12
+	turn.scale = Vector3.ONE * (1.9 / clampf(tall, 0.5, 6.0))
 	part(root, ring(0.62, 0.07), trim, Vector3(0, -1.04, 0), Vector3.ZERO, Vector3(1, 0.4, 1))
 	var hold := BoneAttachment3D.new(); var bones: Skeleton3D = found.bones
 	for i in bones.get_bone_count():
 		var b := bones.get_bone_name(i).to_lower()
-		if (b.begins_with("wrist") or b.begins_with("handslot")) and b.ends_with("r"): hold.bone_name = bones.get_bone_name(i)
+		if b == "righthand" or (b.begins_with("wrist") or b.begins_with("handslot")) and b.ends_with("r"): hold.bone_name = bones.get_bone_name(i)
 	bones.add_child(hold); var g := gun(weapon); root.add_child(g)
 	var arms := Arms.new(); var small: bool = weapon in ["m1911", "claymore"]; var held := arms.set_up(bones)
 	if held:
@@ -148,7 +151,7 @@ static func fighter(c: Color, weapon: String, avatar: int, skeleton := false) ->
 	var pick := func(names: Array) -> String:
 		for a in player.get_animation_list(): for w in names: if String(a).get_slice("|", String(a).get_slice_count("|") - 1) == w: return a
 		return player.get_animation_list()[0]
-	var clips := {"idle": pick.call(["Idle_Gun", "Idle"]), "run": pick.call(["Run", "Running_A"]), "back": pick.call(["Run_Back", "Walking_Backwards"]), "left": pick.call(["Run_Left", "Running_Strafe_Left"]), "right": pick.call(["Run_Right", "Running_Strafe_Right"]), "aim": pick.call(["Idle_Gun_Pointing", "2H_Ranged_Aiming"]), "death": pick.call(["Death", "Death_A"])}
+	var clips := {"idle": pick.call(["idle", "Idle"]), "run": pick.call(["run", "Running_A"]), "back": pick.call(["back", "Walking_Backwards"]), "left": pick.call(["left", "Running_Strafe_Left"]), "right": pick.call(["right", "Running_Strafe_Right"]), "aim": pick.call(["aim", "2H_Ranged_Aiming"]), "death": pick.call(["death", "Death_A"])}
 	for a in ["idle", "run", "back", "left", "right", "aim"]: player.get_animation(clips[a]).loop_mode = Animation.LOOP_LINEAR
 	var legs := AnimationNodeBlendSpace2D.new(); legs.min_space = Vector2(-1, -1); legs.max_space = Vector2(1, 1)
 	for p in [["idle", Vector2.ZERO], ["run", Vector2(0, 1)], ["back", Vector2(0, -1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]:

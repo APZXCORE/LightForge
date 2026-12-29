@@ -186,3 +186,24 @@ async fn the_leader_sets_up_a_full_4v4_and_others_cannot() {
     assert_eq!((d.len(), side(1), side(2)), (8, 4, 4));
     assert_eq!((&d[0]["team"], &d[1]["team"], &d[0]["avatar"]), (&json!(1), &json!(2), &json!(3)));
 }
+
+async fn page(s: &Server, path: &str, host: &str) -> String {
+    let mut t = TcpStream::connect(("127.0.0.1", s.addr.port())).await.unwrap();
+    t.write_all(format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes()).await.unwrap();
+    let mut r = String::new(); t.read_to_string(&mut r).await.unwrap(); r
+}
+#[tokio::test]
+async fn the_invite_is_a_web_link_whose_page_opens_the_game() {
+    let s = server(|c| c.name = "Sam's <b>PC".into()).await;
+    let (id, _) = room(&s).await;
+    let link = admin(&s, "POST", &format!("/admin/rooms/{id}/invite"), json!({})).await["link"].as_str().unwrap().to_string();
+    let (host, path) = link.strip_prefix("http://").unwrap().split_once('/').unwrap();
+    let key = path.strip_prefix("join?k=").unwrap();
+    let p = page(&s, &format!("/{path}"), host).await;
+    assert!(p.starts_with("HTTP/1.1 200") && p.contains(&format!("intent://join?h={host}&amp;k={key}&amp;v=1#Intent;scheme=lightforge;package=io.github.apzxcore.lightforge;")), "{p}");
+    assert!(p.contains("Sam's &lt;b&gt;PC") && !p.contains("@OPEN@") && !p.contains("@HOST@"));
+    // The page must not hand out a way in, or echo markup, when the link or address is made up.
+    let bad = page(&s, "/join?k=%22%3E%3Cscript%3E", "\"><script>").await;
+    assert!(bad.starts_with("HTTP/1.1 4") || !bad.contains("<script"), "{bad}");
+    assert_eq!(hello(&s, "Zed", json!({"token": key})).await.1["t"], "welcome");
+}

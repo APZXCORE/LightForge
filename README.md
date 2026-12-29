@@ -10,15 +10,15 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 
 | | |
 | --- | --- |
-| **[Android APK](https://github.com/APZXCORE/LightForge/raw/downloads/LIGHTFORGE-Android.apk)** (45 MB) | The game. Android 10 or newer, 64-bit |
+| **[Android APK](https://github.com/APZXCORE/LightForge/raw/downloads/LIGHTFORGE-Android.apk)** (94 MB) | The game. Android 10 or newer, 64-bit |
 | **[Windows Host installer](https://github.com/APZXCORE/LightForge/raw/downloads/LIGHTFORGE-Host-Setup.exe)** (5 MB) | The server app |
 | [Windows Host, portable](https://github.com/APZXCORE/LightForge/raw/downloads/LIGHTFORGE-Host-Portable.zip) | Same app, no install |
 
-**To play:** install Host on a Windows laptop and press **Start server**. On **Network**, press **Allow through firewall**. Install the APK on each phone, join the same Wi-Fi, open the game and tap your server. If it is not listed, type the address and port that Host shows.
+**To play:** install Host on a Windows laptop and press **Start server**. On **Network**, press **Allow through firewall**. Install the APK on each phone, join the same Wi-Fi, open the game and tap your server. If it is not listed, scan the QR code that Host shows with the phone camera, or open the link in the phone browser. You can also type the address and port.
 
 ![LIGHTFORGE Host](documentation/images/host.png)
 
-> **Early test version, 0.1.0.** The APK has been built and checked but **not yet run on a phone**. Windows may warn that the installer is from an unknown publisher, because it is not signed with a paid certificate.
+> **Test version, 0.2.0.** Version 0.1.0 closed by itself in the lobby on a real phone. 0.2.0 changes how the game draws, which should fix it, but **0.2.0 has not been run on a phone yet**. If it closes again, the next start turns the effects down and shows a report you can copy into an issue. Windows may warn that the installer is from an unknown publisher, because it is not signed with a paid certificate.
 
 ## What is in it
 
@@ -30,6 +30,7 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 - **Movement:** jump, vault over cars and crates, crouch, dash, take cover and throw ice walls.
 - **12 characters, 8 outfits, 7 powers and 6 passive skills.**
 - **Editable controls:** move, resize and fade every button, with 2, 3 and 4 finger layouts.
+- **Fits the phone:** picks graphics for your phone on the first start and lowers them if a match runs slowly. Choose 30, 60, 90 or 120 FPS, or no limit, and the resolution.
 - **Damage you can read:** arrows point to who hit you. Blue means shield, amber means armour and red means health.
 
 ## Status
@@ -38,11 +39,11 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 | --- | --- |
 | Game rules and bots | Working, with automated tests |
 | Server: rooms, 4v4 teams, reconnecting, LAN discovery, match history | Working, tested with real network clients |
-| 3D game client | Playable from the Godot editor on Windows. Lowers its own graphics on slow machines |
+| 3D game client | Full matches played on a Windows PC against the real server |
 | AR mode | Runs with a simulated camera on a computer. **Not yet run on a phone** |
-| Android APK | Built, signed with a test key. **Not yet run on a phone** |
-| LIGHTFORGE HOST Windows app | Working. Every page and the main controls were tested on Windows with a connected player |
-| Joining by QR code | Host shows the code, but the game cannot scan it yet. Tap the server or type its address |
+| Android APK | 0.1.0 closed by itself on a phone. 0.2.0 is built and signed with a test key, **not yet run on a phone**. 64-bit phones only |
+| LIGHTFORGE HOST Windows app | Working. The server parts are tested; the redesigned window was opened and checked on Windows |
+| Joining by QR code or link | The join page is tested. Opening the game from it is **not yet tried on a phone** |
 | Ranked play | Not started |
 
 ## Run it from source
@@ -104,5 +105,7 @@ To add a weapon or map, start in `game-sim/src/data.rs`.
 - In AR the camera picture stays on the phone. Look around first, keep the floor clear and do not run.
 
 ## Licence
+
+Inspired by games like Free Fire and PUBG. LIGHTFORGE is not affiliated with or endorsed by their owners and uses none of their files.
 
 Code is [MIT](LICENSE). Models, fonts and libraries are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

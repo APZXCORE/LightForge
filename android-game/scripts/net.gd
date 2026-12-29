@@ -44,14 +44,17 @@ func join(host: String, port: int, code := "", token := "") -> void:
 	_tries = 0
 	status.emit("Connecting to %s" % host, false)
 	_open()
-## Accepts lightforge://join?h=IP:PORT&k=TOKEN&v=1
+## Accepts http://IP:PORT/join?k=TOKEN, or lightforge://join?h=IP:PORT&k=TOKEN&v=1 from the join page.
 func join_link(link: String) -> bool:
+	link = link.strip_edges()
+	if link.begins_with("http://") or link.begins_with("https://"):
+		var rest := link.get_slice("://", 1); link = "lightforge://join?h=" + rest.get_slice("/", 0) + ("&" + rest.get_slice("?", 1) if rest.contains("?") else "")
 	if not link.begins_with("lightforge://join?"): return false
 	var q := {}
 	for part in link.get_slice("?", 1).split("&"): q[part.get_slice("=", 0)] = part.get_slice("=", 1).uri_decode()
 	var h: String = q.get("h", "")
 	if not h.contains(":"): return false
-	join(h.get_slice(":", 0), int(h.get_slice(":", 1)), "", q.get("k", ""))
+	Prefs.put("host", h.get_slice(":", 0)); Prefs.put("port", int(h.get_slice(":", 1))); join(h.get_slice(":", 0), int(h.get_slice(":", 1)), "", q.get("k", ""))
 	return true
 func leave() -> void:
 	if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN: send({"t": "leave"}); ws.poll()

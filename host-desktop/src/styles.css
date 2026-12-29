@@ -1,47 +1,46 @@
 @import "tailwindcss";
-@import "@fontsource-variable/sora";
+@font-face { font-family: Black; src: url("./art/blackletter.ttf"); }
+@font-face { font-family: Heavy; src: url("./art/heavy.woff2"); }
 
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Sora Variable", "Segoe UI Variable Display", sans-serif;
-  --color-ink: #0a0c16;
-  --color-mist: #aab2cf;
-  --color-ion: #7fd6ff;
-  --color-iris: #9b8cff;
-  --color-ember: #ff8a73;
-  --color-leaf: #7ce0b0;
+  --color-ink: #070405;
+  --color-mist: #a89c9a;
+  --color-ion: #d3202c;
+  --color-iris: #c9bfbd;
+  --color-ember: #ff8d80;
+  --color-leaf: #a9cfa4;
 }
 :root { color-scheme: dark; --glow: 1; }
-:root[data-theme="calm"] { --glow: .35; }
+:root[data-theme="calm"] { --glow: 0; }
 html, body, #root { height: 100%; }
-body { margin: 0; overflow: hidden; background: var(--color-ink); color: #eef1fb; font: 14px/1.5 var(--font-sans); user-select: none; }
-/* Light sources sit behind the glass, so blur has something real to refract. */
-.sky { position: fixed; inset: 0; opacity: var(--glow); background:
-  radial-gradient(42rem 30rem at 12% -6%, #3552c9a8, transparent 70%),
-  radial-gradient(38rem 34rem at 96% 18%, #6a3fc49c, transparent 70%),
-  radial-gradient(46rem 26rem at 60% 112%, #14638d8f, transparent 70%); }
-.glass { background: linear-gradient(160deg, #ffffff14, #ffffff08 45%, #ffffff05); border: 1px solid #ffffff17; border-top-color: #ffffff2e; border-radius: 20px;
-  backdrop-filter: blur(28px) saturate(150%); box-shadow: 0 18px 50px -24px #000c; }
-.inset { background: #05071080; border: 1px solid #ffffff12; border-radius: 14px; }
-h1, h2, .num { font-family: var(--font-display); }
-h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
-h2 { font-size: 15px; font-weight: 600; }
-button { cursor: pointer; transition: background .16s, border-color .16s, transform .12s, opacity .16s; }
-button:active:not(:disabled) { transform: scale(.975); }
-button:disabled { opacity: .4; cursor: default; }
-:focus-visible { outline: 2px solid var(--color-ion); outline-offset: 2px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 16px; border-radius: 12px; background: #ffffff12; border: 1px solid #ffffff1c; font-weight: 600; }
-.btn:hover:not(:disabled) { background: #ffffff20; }
-.btn.main { background: linear-gradient(180deg, #a9e4ff, #74c3f5); border-color: #d4f1ff; color: #07202f; }
-.btn.stop { background: #ff8a7322; border-color: #ff8a7355; color: #ffc3b6; }
-input, select { width: 100%; min-height: 40px; padding: 0 12px; border-radius: 12px; background: #05071099; border: 1px solid #ffffff1f; color: inherit; font: inherit; user-select: text; }
-option { background: #14172a; }
-input[type="checkbox"] { appearance: none; flex: none; width: 42px; min-height: 24px; height: 24px; padding: 0; border-radius: 12px; position: relative; transition: background .18s; }
-input[type="checkbox"]::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 16px; border-radius: 50%; background: #dfe5f7; transition: transform .18s; }
-input[type="checkbox"]:checked { background: #5aa9d8; }
-input[type="checkbox"]:checked::after { transform: translateX(18px); }
+body { margin: 0; overflow: hidden; background: var(--color-ink); color: #f1ebe9; font: 14px/1.5 var(--font-sans); user-select: none; }
+.sky { position: fixed; inset: 0; opacity: var(--glow); background: linear-gradient(0deg, #2a0406, transparent 34%); }
+/* Flat iron plates with one lit edge. */
+.glass { background: #100a0b; border: 1px solid #2b1c1d; border-top: 1px solid #5a4b4a; }
+.inset { background: #0a0607; border: 1px solid #241718; }
+.rail { background: #0a0607; border-right: 1px solid #2b1c1d; }
+.rail > button { position: relative; min-height: 34px; padding: 0 20px; text-align: left; font: 19px/1 Heavy, sans-serif; letter-spacing: .02em; color: #8f8381; }
+.rail > button:hover { color: #fff; }
+.rail > button[aria-current] { color: #fff; background: linear-gradient(90deg, #6e0b14, transparent); }
+.rail > button[aria-current]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: #d3202c; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+h1 { font: 44px/1 Black, serif; color: #f1ebe9; }
+h2 { font: 21px/1.1 Heavy, sans-serif; letter-spacing: .015em; }
+.num { font-family: Heavy, sans-serif; font-weight: 400; font-variant-numeric: tabular-nums; }
+button { cursor: pointer; transition: background .14s, border-color .14s, color .14s; }
+button:disabled { opacity: .42; cursor: default; }
+:focus-visible { outline: 2px solid #f1ebe9; outline-offset: 2px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 16px; background: #1b1213; border: 1px solid #4a3a39; font-weight: 600; }
+.btn:hover:not(:disabled) { background: #2a1c1d; border-color: #8f8381; }
+.btn.main { background: #b3121f; border-color: #e0444c; color: #fff; }
+.btn.main:hover:not(:disabled) { background: #cf1a28; }
+.btn.stop { background: transparent; border-color: #6e2a2d; color: #ffb3aa; }
+input, select { width: 100%; min-height: 40px; padding: 0 12px; background: #080506; border: 1px solid #453635; color: inherit; font: inherit; user-select: text; }
+option { background: #140d0e; }
+input[type="checkbox"] { appearance: none; flex: none; width: 42px; min-height: 22px; height: 22px; padding: 0; position: relative; transition: background .16s; }
+input[type="checkbox"]::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 14px; background: #a89c9a; transition: transform .16s, background .16s; }
+input[type="checkbox"]:checked { background: #b3121f; border-color: #e0444c; }
+input[type="checkbox"]:checked::after { transform: translateX(20px); background: #fff; }
 .text { user-select: text; }
-.page { animation: rise .28s cubic-bezier(.2,.8,.3,1); }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #ffffff22; border: 3px solid transparent; background-clip: content-box; border-radius: 9px; }
+::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #4a3a39; border: 3px solid transparent; background-clip: content-box; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

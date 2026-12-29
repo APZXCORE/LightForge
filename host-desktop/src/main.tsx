@@ -1,14 +1,16 @@
-import { Activity, BookOpen, Gamepad2, Info, LayoutDashboard, Map as MapIcon, Network, Play, RefreshCw, Server, SlidersHorizontal, Square, SquareTerminal, Users, DoorOpen } from "lucide-react";
+import { Play, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { app, clock, type Config, type Line, server, type Status } from "./api";
+import apzx from "./art/apzx.webp";
+import logo from "./art/lightforge.webp";
 import * as P from "./pages";
 import "./styles.css";
 import { Host } from "./ui";
 
 const PAGES = [
-  ["Overview", LayoutDashboard, P.Overview], ["Server", Server, P.ServerPage], ["Players", Users, P.Players], ["Rooms", DoorOpen, P.Rooms], ["Game modes", Gamepad2, P.Modes], ["Maps", MapIcon, P.Maps],
-  ["History", BookOpen, P.History], ["Configuration", SlidersHorizontal, P.Configuration], ["Network", Network, P.NetworkPage], ["Console", SquareTerminal, P.Console], ["Updates", RefreshCw, P.Updates], ["About", Info, P.About],
+  ["Overview", P.Overview], ["Players", P.Players], ["Rooms", P.Rooms], ["Game modes", P.Modes], ["Maps", P.Maps], ["Network", P.NetworkPage],
+  ["Configuration", P.Configuration], ["Server", P.ServerPage], ["History", P.History], ["Console", P.Console], ["Updates", P.Updates], ["About", P.About],
 ] as const;
 
 function App() {
@@ -57,25 +59,25 @@ function App() {
     return () => { live = false; };
   }, []);
 
-  const View = PAGES.find(p => p[0] === page)![2];
+  const View = PAGES.find(p => p[0] === page)![1];
   const players = status?.rooms.reduce((n, r) => n + r.players.filter(p => p.connected).length, 0) ?? 0;
   return <Host.Provider value={{ running, busy, status, lines, config, crashed, act, reload, go }}>
     <div className="sky" />
-    <div className="relative grid h-full grid-cols-[212px_minmax(0,1fr)] gap-4 p-4">
-      <nav className="glass flex min-h-0 flex-col overflow-y-auto p-3">
-        <div className="px-3 pb-5 pt-3"><div className="num text-[17px] font-bold tracking-tight">LIGHTFORGE</div><div className="text-mist">Host</div></div>
-        {PAGES.map(([name, Icon]) => <button key={name} onClick={() => go(name)} aria-current={page === name ? "page" : undefined}
-          className={`flex min-h-9 items-center gap-3 rounded-xl px-3 text-left font-medium ${page === name ? "bg-white/14 text-white" : "text-mist hover:bg-white/7 hover:text-white"}`}><Icon size={17} strokeWidth={1.8} className={page === name ? "text-ion" : ""} />{name}</button>)}
-        <div className="inset mt-auto p-3">
-          <div className="flex items-center gap-2 font-semibold"><Activity size={15} className={running ? "text-leaf" : "text-mist"} />{running ? "Online" : "Offline"}</div>
-          <div className="mb-3 text-[13px] text-mist">{status ? `${players} connected, up ${clock(status.uptime)}` : running ? "Connecting" : "Friends cannot join yet"}</div>
+    <div className="relative grid h-full grid-cols-[232px_minmax(0,1fr)]">
+      <nav className="rail flex min-h-0 flex-col overflow-y-auto">
+        <img src={logo} alt="LIGHTFORGE" className="mx-auto mb-4 mt-5 w-[208px] shrink-0" />
+        {PAGES.map(([name]) => <button key={name} onClick={() => go(name)} aria-current={page === name ? "page" : undefined}>{name}</button>)}
+        <div className="mt-auto px-5 pb-5 pt-4">
+          <div className={`num text-[26px] leading-none ${running ? "" : "text-mist"}`}>{running ? "Online" : "Offline"}</div>
+          <div className="mb-3 mt-1 text-[13px] text-mist">{status ? `${players} connected, up ${clock(status.uptime)}` : running ? "Connecting" : "Friends cannot join yet"}</div>
           {running ? <button className="btn stop w-full" disabled={busy} onClick={() => act(() => app("server_stop"), "Server stopped")}><Square size={14} />Stop</button>
             : <button className="btn main w-full" disabled={busy} onClick={() => act(() => app("server_start"), "Server started")}><Play size={14} />Start server</button>}
+          <img src={apzx} alt="APZX CORE" className="mx-auto mt-4 w-24 opacity-80" />
         </div>
       </nav>
-      <main className="min-h-0 overflow-y-auto pr-1" key={page}><View /></main>
+      <main className="min-h-0 overflow-y-auto px-7 py-6" key={page}><View /></main>
     </div>
-    {toast && <div role="status" className={`glass fixed bottom-6 right-6 max-w-md px-5 py-3 font-medium ${toast.bad ? "text-[#ffc3b6]" : ""}`} style={{ background: "#161a2ef2" }}>{toast.text}</div>}
+    {toast && <div role="status" className={`glass fixed bottom-6 right-6 max-w-md px-5 py-3 font-medium ${toast.bad ? "text-[#ffc3b6]" : ""}`} style={{ background: "#1b1011" }}>{toast.text}</div>}
   </Host.Provider>;
 }
 createRoot(document.getElementById("root")!).render(<App />);

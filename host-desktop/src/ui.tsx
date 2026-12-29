@@ -14,7 +14,7 @@ export const Panel = ({ title, side, children, className = "" }: { title?: strin
 );
 export const Page = ({ title, note, side, children }: { title: string; note?: string; side?: ReactNode; children: ReactNode }) => (
   <div className="page flex flex-col gap-4">
-    <header className="flex flex-wrap items-end justify-between gap-3"><div><h1>{title}</h1>{note && <p className="mt-1 max-w-[62ch] text-mist">{note}</p>}</div>{side}</header>
+    <header className="flex flex-wrap items-end justify-between gap-3"><div><h1>{title}</h1>{note && <p className="mt-2 max-w-[62ch] text-mist">{note}</p>}</div>{side}</header>
     {children}
   </div>
 );
@@ -30,7 +30,7 @@ export const CopyRow = ({ label, value }: { label: string; value: string }) => {
   const [ok, set] = useState(false);
   const copy = async () => { await navigator.clipboard.writeText(value); set(true); setTimeout(() => set(false), 1400); };
   return <div className="flex items-center justify-between gap-3 py-2"><span className="text-mist">{label}</span>
-    <button className="flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-2 font-semibold hover:bg-white/10" onClick={copy} aria-label={`Copy ${label}`}><span className="truncate">{value}</span>{ok ? <Check size={15} className="shrink-0 text-leaf" /> : <Copy size={15} className="shrink-0 text-mist" />}</button></div>;
+    <button className="flex min-h-8 min-w-0 items-center gap-2 px-2 font-semibold hover:bg-white/10" onClick={copy} aria-label={`Copy ${label}`}><span className="truncate">{value}</span>{ok ? <Check size={15} className="shrink-0 text-leaf" /> : <Copy size={15} className="shrink-0 text-mist" />}</button></div>;
 };
 /** Live trace of real samples only; it starts empty and fills as readings arrive. */
 export const Trace = ({ data, max }: { data: number[]; max: number }) => (

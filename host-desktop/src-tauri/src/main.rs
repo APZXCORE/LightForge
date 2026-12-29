@@ -94,7 +94,7 @@ type H<'a> = State<'a, Host>;
 #[tauri::command(async)] fn invite(h: H, room: String) -> Res<Value> {
     let mut v = h.call("POST", &format!("/admin/rooms/{room}/invite"), json!({}))?;
     let q = qrcode::QrCode::new(v["link"].as_str().unwrap_or("")).map_err(say)?;
-    v["svg"] = q.render::<qrcode::render::svg::Color>().min_dimensions(240, 240).dark_color(qrcode::render::svg::Color("#0a0c16")).build().into();
+    v["svg"] = q.render::<qrcode::render::svg::Color>().min_dimensions(240, 240).dark_color(qrcode::render::svg::Color("#070405")).build().into();
     Ok(v)
 }
 #[tauri::command(async)] fn map_layouts() -> Value { lightforge_protocol::Map::ALL.iter().map(|&m| (json!(m).as_str().unwrap().to_string(), json!(lightforge_sim::data::map(m).walls))).collect::<serde_json::Map<_, _>>().into() }
@@ -146,11 +146,20 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-#[tauri::command(async)] fn firewall_status() -> bool { Command::new("netsh").args(["advfirewall", "firewall", "show", "rule", &format!("name={RULE}")]).creation_flags(NO_WINDOW).output().is_ok_and(|o| o.status.success()) }
+fn server_exe() -> Res<PathBuf> { Ok(std::env::current_exe().map_err(say)?.with_file_name("lightforge-server.exe")) }
+/// True only when a rule names this very program: another copy's rule does not help this one.
+#[tauri::command(async)] fn firewall_status() -> bool {
+    let Ok(exe) = server_exe() else { return false };
+    let out = Command::new("netsh").args(["advfirewall", "firewall", "show", "rule", &format!("name={RULE}"), "verbose"]).creation_flags(NO_WINDOW).output();
+    out.is_ok_and(|o| { let t = String::from_utf8_lossy(&o.stdout).to_lowercase(); t.split("\r\n\r\n").any(|r| r.contains(&exe.display().to_string().to_lowercase()) && r.contains("public")) })
+}
+/// Windows files home Wi-Fi under "Public" by default and, if its own prompt is dismissed, blocks the program there.
+/// This clears old rules for this one program, then lets in devices on the local network only.
 #[tauri::command(async)] fn firewall_allow() -> Res {
-    let exe = std::env::current_exe().map_err(say)?.with_file_name("lightforge-server.exe");
-    let rule = format!("advfirewall firewall add rule name=\"{RULE}\" dir=in action=allow profile=private remoteip=localsubnet program=\"{}\"", exe.display()).replace('\'', "''");
-    let ok = Command::new("powershell").args(["-NoProfile", "-Command", &format!("$p = Start-Process netsh -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '{rule}'; exit $p.ExitCode")]).creation_flags(NO_WINDOW).status().map_err(say)?.success();
+    let exe = server_exe()?.display().to_string();
+    if exe.contains('"') || exe.contains('%') { return Err("Move LIGHTFORGE to a folder without special characters first.".into()); }
+    let run = format!("/d /s /c \"netsh advfirewall firewall delete rule name=all dir=in program=\"{exe}\" & netsh advfirewall firewall add rule name=\"{RULE}\" dir=in action=allow profile=private,public remoteip=localsubnet program=\"{exe}\"\"").replace('\'', "''");
+    let ok = Command::new("powershell").args(["-NoProfile", "-Command", &format!("$p = Start-Process cmd -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '{run}'; exit $p.ExitCode")]).creation_flags(NO_WINDOW).status().map_err(say)?.success();
     if ok { Ok(()) } else { Err("The rule was not added. Windows needs administrator approval for this.".into()) }
 }
 #[tauri::command(async)] fn check_updates(h: H) -> Res<Value> {

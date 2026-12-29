@@ -6,17 +6,25 @@ var grips := [Vector3.ZERO, Vector3.ZERO]
 var ids := []
 ## Per hand: [index knuckle, little knuckle, middle knuckle, [finger joints, trigger finger first]].
 var hands := []
+## Gives both naming styles one short form: "Wrist.R" and "RightHand" both become "wristr".
+static func short(bone: String) -> String:
+	var n := bone.to_lower().replace("_", "").replace(".", "")
+	for s in ["right", "left"]:
+		if n.begins_with(s):
+			n = n.trim_prefix(s).replace("little", "pinky").replace("proximal", "1").replace("intermediate", "2").replace("distal", "3")
+			return ("wrist" if n == "hand" else n) + s[0]
+	return n
 func set_up(bones: Skeleton3D) -> bool:
 	for side in ["r", "l"]:
 		var found := [-1, -1, -1]
 		for i in bones.get_bone_count():
-			var n := bones.get_bone_name(i).to_lower().replace("_", "").replace(".", "")
+			var n := short(bones.get_bone_name(i))
 			for k in 3: if n == ["upperarm", "lowerarm", "wrist"][k] + side: found[k] = i
 		if -1 in found: return false
 		ids.append(found)
 		var h := {}
 		for i in bones.get_bone_count():
-			var n := bones.get_bone_name(i).to_lower().replace("_", "").replace(".", "")
+			var n := short(bones.get_bone_name(i))
 			for f in ["index", "middle", "ring", "pinky"]: for k in range(1, 4): if n == "%s%d%s" % [f, k, side]: h[f + str(k)] = i
 		hands.append(h if h.size() == 12 else {})
 	return true

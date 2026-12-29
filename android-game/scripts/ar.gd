@@ -26,6 +26,8 @@ var floor_y := 0.0
 ## On a computer, "-- --fake-ar" runs the same flow with a simulated camera.
 static func pretend() -> bool: return OS.is_debug_build() and "--fake-ar" in OS.get_cmdline_user_args()
 static func available() -> bool: return (OS.get_name() == "Android" or pretend()) and ResourceLoader.exists(VIEW) and ClassDB.class_exists("PocketAR")
+## Vulkan is only on after the player picks AR, because the camera picture needs it.
+static func ready() -> bool: return available() and (pretend() or Health.vulkan())
 static func pk(name: String) -> int: return ClassDB.class_get_integer_constant("PocketAR", name)
 func start(a: Node3D) -> void:
 	arena = a

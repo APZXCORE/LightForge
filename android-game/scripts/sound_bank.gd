@@ -68,6 +68,20 @@ static func ambience() -> AudioStreamWAV:
 		var swell := sin(fmod(t, 2.0) / 2.0 * PI)
 		f[i] = (sin(t * TAU * root) * 0.35 + sin(t * TAU * root * 1.5) * 0.16 + sin(t * TAU * root * 4.0 + sin(t * TAU * 0.5)) * 0.07) * swell
 	return wav(f, true)
+## Opening music: slow low strings that swell and fade. Nothing above 700 Hz, no drums, no sudden starts.
+static func opening() -> AudioStreamWAV:
+	var f := PackedFloat32Array(); f.resize(RATE * 11); var top := 0.001
+	var chords := [[0.0, [55.0, 110.0, 164.81, 220.0, 261.63]], [2.9, [43.65, 87.31, 174.61, 220.0, 261.63]], [5.8, [55.0, 110.0, 164.81, 261.63, 329.63]]]
+	for i in f.size():
+		var t := float(i) / RATE; var v := 0.0
+		for c in chords:
+			var u: float = t - c[0]
+			if u <= 0.0 or u > 5.4: continue
+			var swell := pow(sin(PI * u / 5.4), 1.4); var k := 0
+			for hz in c[1]: k += 1; v += (sin(TAU * hz * u) + 0.55 * sin(TAU * hz * 1.0035 * u + k) + 0.18 * sin(TAU * hz * 2.0 * u + 0.12 * sin(TAU * 4.6 * u))) * swell / (1.4 + k * 0.7)
+		f[i] = v * minf(1.0, t / 1.2) * minf(1.0, (11.0 - t) / 2.5); top = maxf(top, absf(f[i]))
+	for i in f.size(): f[i] *= 0.6 / top
+	return wav(f)
 static func _ring(t: float, notes: Array, decay: float) -> float:
 	var v := 0.0
 	for n in notes.size(): v += sin(TAU * notes[n] * t) * exp(-t * decay * (1.0 + n * 0.5)) / (n + 1)

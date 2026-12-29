@@ -38,8 +38,10 @@ fn private(ip: IpAddr) -> bool {
 }
 pub fn addresses() -> Vec<String> {
     let mut v: Vec<Ipv4Addr> = if_addrs::get_if_addrs().unwrap_or_default().into_iter().filter_map(|i| match i.ip() { IpAddr::V4(a) if a.is_private() => Some(a), _ => None }).collect();
-    // Home routers nearly always hand out 192.168.x.x; virtual adapters tend to use the other ranges.
-    v.sort_by_key(|a| (a.octets()[0] != 192, *a));
+    // The adapter that leads to the router is the one phones share. Connecting a UDP socket only asks Windows for the route; nothing is sent.
+    let main = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).and_then(|s| { s.connect((Ipv4Addr::new(192, 0, 2, 1), 9))?; s.local_addr() }).ok().map(|a| a.ip());
+    // Otherwise prefer 192.168.x.x, which home routers nearly always hand out. Virtual adapters give themselves the .1 address.
+    v.sort_by_key(|a| (Some(IpAddr::V4(*a)) != main, a.octets()[0] != 192, a.octets()[3] == 1, *a));
     v.iter().map(|a| a.to_string()).collect()
 }
 
@@ -95,7 +97,7 @@ pub async fn start(cfg: Config, data: Option<PathBuf>, admin: String) -> io::Res
         .route("/rooms/{id}/players/{player}", delete(kick))
         .layer(middleware::from_fn_with_state(app.clone(), guard));
     let router = Router::new().route("/health", get(|| async { Json(json!({"game": "LIGHTFORGE", "protocol": PROTOCOL_VERSION})) }))
-        .route("/play", any(play)).nest("/admin", admin_api).with_state(app.clone());
+        .route("/join", get(join_page)).route("/play", any(play)).nest("/admin", admin_api).with_state(app.clone());
     let mut tasks = vec![tokio::spawn(async move {
         let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move { let _ = stopped.wait_for(|s| *s).await; }).await;
     })];
@@ -141,6 +143,22 @@ async fn measure(app: Arc<App>) {
         if let Some(p) = sys.process(pid) { *app.usage.lock().unwrap() = (p.cpu_usage() / cores, p.memory()); }
         tokio::select! { _ = tokio::time::sleep(Duration::from_secs(2)) => {}, _ = stop.changed() => break }
     }
+}
+
+// ---- Join page: what a phone's own camera app opens from the QR code ----
+
+const APK: &str = "https://github.com/APZXCORE/LightForge/raw/downloads/LIGHTFORGE-Android.apk";
+#[derive(serde::Deserialize)]
+struct Invite { #[serde(default)] k: String }
+async fn join_page(ConnectInfo(peer): ConnectInfo<SocketAddr>, Query(q): Query<Invite>, State(app): State<Arc<App>>, headers: axum::http::HeaderMap) -> Response {
+    if !app.cfg.allow_public && !private(peer.ip()) { return (StatusCode::FORBIDDEN, "This server only accepts players on its own network.").into_response(); }
+    // Everything placed in the page is checked first, so a crafted link cannot add markup.
+    let key: String = if q.k.len() <= 64 && q.k.bytes().all(|b| b.is_ascii_alphanumeric()) { q.k } else { String::new() };
+    let host = headers.get(header::HOST).and_then(|h| h.to_str().ok()).and_then(|h| h.parse::<SocketAddr>().ok()).map_or_else(|| format!("{}:{}", addresses().first().map_or("127.0.0.1", |a| a), app.port), |a| a.to_string());
+    let open = format!("intent://join?h={host}&amp;k={key}&amp;v={PROTOCOL_VERSION}#Intent;scheme=lightforge;package=io.github.apzxcore.lightforge;S.browser_fallback_url={};end", APK.replace(':', "%3A").replace('/', "%2F"));
+    let name = app.cfg.name.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let page = include_str!("join.html").replace("@OPEN@", &open).replace("@APK@", APK).replace("@HOST@", &host).replace("@NAME@", &name);
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-store"), (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'unsafe-inline'"), (header::REFERRER_POLICY, "no-referrer")], page).into_response()
 }
 
 // ---- Players ----
@@ -292,7 +310,7 @@ async fn invite(State(app): S, Path(id): Path<String>) -> Reply {
     let r = app.find(&id)?;
     let (token, expires) = r.lock().unwrap().invite();
     let host = if app.cfg.lan { addresses().into_iter().next() } else { None }.unwrap_or("127.0.0.1".into());
-    Ok(Json(json!({"link": format!("lightforge://join?h={host}:{}&k={token}&v={PROTOCOL_VERSION}", app.port), "expires": expires})))
+    Ok(Json(json!({"link": format!("http://{host}:{}/join?k={token}", app.port), "expires": expires})))
 }
 async fn kick(State(app): S, Path((id, player)): Path<(String, u16)>) -> Reply {
     let r = app.find(&id)?;

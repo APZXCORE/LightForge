@@ -31,7 +31,11 @@ var ice := {}
 var kicks := {}
 var hide_me := false
 var air: Node3D
-var covers: Array = []
+## Which joined corners and props belong to each cover, and how far each one is lowered right now.
+var covers := {}
+var heights := {}
+var town: Node3D
+var theme_now := ""
 
 func build(m: Dictionary, mode: String) -> void:
 	for c in get_children(): c.queue_free()
@@ -41,20 +45,26 @@ func build(m: Dictionary, mode: String) -> void:
 	var look: Array = Look.MAPS[m.id]
 	accent = look[1]
 	var here: String = m.id
-	walls = m.walls; fixed = m.walls; ice.clear(); kicks.clear(); covers = []
+	walls = m.walls; fixed = m.walls; ice.clear(); kicks.clear(); theme_now = here
 	ground = [Look.part(self, _plane(half * 2), Props.ground(here, half, accent, false)), Look.part(self, Look.box(half * 2 + 0.3, 0.5, half * 2 + 0.3), Look.metal(Color("4a5066")), Vector3(0, -0.27, 0))]
-	var rng := RandomNumberGenerator.new(); rng.seed = hash(here)
-	for w in m.walls:
-		var made := Props.cover(self, w, here, rng); covers.append(made)
-		if half > 60: for n in made: Props.far(n, {"building": 135.0, "barrier": 90.0, "tree": 85.0}.get(w.kind, 60.0) * [0.7, 1.0, 1.4, 2.0][Prefs.data.quality])
-	around = Node3D.new(); add_child(around)
-	Look.part(around, _plane(900 if half > 60 else 260), Props.ground(here, half, accent, true), Vector3(0, -0.06, 0)); Props.surroundings(around, here, half); Props.cheap(around); if half > 60: for n in around.get_children(): if n != around.get_child(0): Props.far(n, 80.0)
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(here); var big := half > 60
+	town = Node3D.new(); add_child(town); var lot := Build.Lot.new(town, 50.0 if big else 100.0, true)
+	for i in m.walls.size(): lot.cover = i; Props.cover(lot, m.walls[i], here, rng)
+	lot.finish(); covers = lot.pieces; heights.clear()
+	around = Node3D.new(); add_child(around); lot = Build.Lot.new(around, 60.0, false); Props.surroundings(lot, here, half); lot.finish()
+	ground.append(Look.part(around, _plane(900 if big else 260), Props.ground(here, half, accent, true), Vector3(0, -0.06, 0))); ground[2].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; retune()
 	air = null
 	zone = Look.part(self, Look.ring(m.zone_radius, 0.12), Look.beam(accent, 0.8), Vector3(0, 0.05, 0)); zone.visible = mode == "king_of_the_arena"
 	core = Node3D.new(); add_child(core); core.visible = false
 	Look.part(core, Look.ball(0.4), Look.glow(Color("fff1a8"), 3.0)); Look.part(core, Look.ring(0.7, 0.05), Look.glow(accent, 2.0), Vector3.ZERO, Vector3(0.6, 0, 0))
 	reactor = Node3D.new(); add_child(reactor); reactor.visible = mode == "reactor_defense"
 	Look.part(reactor, Look.tube(1.1, 1.7, 0.6, 8), Look.metal(Color("3c4460")), Vector3(0, 0.3, 0)); Look.part(reactor, Look.tube(0.55, 0.55, 2.6), Look.beam(accent, 0.7), Vector3(0, 1.6, 0)); Look.part(reactor, Look.ring(1.2, 0.1), Look.glow(accent, 2.0), Vector3(0, 1.5, 0))
+
+## Fits the finished map to the graphics setting, without building it again.
+func retune() -> void:
+	if town == null or theme_now == "": return
+	Build.restyle(); Props.trim(town, half > 60); Props.trim(around, half > 60)
+	ground[0].material_override = Props.ground(theme_now, half, accent, false); ground[2].material_override = Props.ground(theme_now, half, accent, true)
 
 func _plane(w: float) -> PlaneMesh: var q := PlaneMesh.new(); q.size = Vector2(w, w); return q
 
@@ -337,6 +347,7 @@ func reveal(from: Vector3, dt: float) -> void:
 		for k in 7:
 			var t := k / 6.0; var p := a + d * t; var high := lerpf(me.y, from.y, t)
 			if absf(p.x - w.x) < w.hx + 0.9 and absf(p.y - w.y) < w.hy + 0.9 and high < w.h * 1.4: hide = true
-		for n in covers[i]:
-			if not n.has_meta("full"): n.set_meta("full", n.scale.y)
-			n.scale.y = lerpf(n.scale.y, n.get_meta("full") * (0.16 if hide else 1.0), 1.0 - exp(-10.0 * dt))
+		var was: float = heights.get(i, 1.0); var goal := 0.16 if hide else 1.0
+		if was == goal or not covers.has(i): continue
+		var now := lerpf(was, goal, 1.0 - exp(-10.0 * dt)); if absf(now - goal) < 0.01: now = goal
+		heights[i] = now; Build.lower(covers[i], now)

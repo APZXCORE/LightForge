@@ -13,10 +13,9 @@ const HOW: Record<string, string> = {
   battle_royale: "One life. Jump from the plane, land by parachute, find weapons and beat the closing zone on a 200 m island. Last one standing wins. Best with 11 to 23 bots.",
   reactor_defense: "Eight waves head for the reactor in the centre. Keep it standing.",
 };
-const LOOK: Record<string, [string, string, string]> = {
-  neon_city: ["Tall blocks and long streets between them.", "#e069b8", "#4fb6ff"], quantum_reactor: ["Angled barriers circling an exposed middle.", "#69e0d2", "#5b7cff"],
-  void_station: ["Open deck with a few long walls. Good for snipers.", "#8f86ff", "#c9d2ff"], cyber_underground: ["Tight tunnels and blind corners.", "#ffb45e", "#e0598b"],
-  alien_frontier: ["Scattered pillars and many small routes.", "#93dd6c", "#b06cff"], energy_laboratory: ["Low L-shaped cover around the test floor.", "#ffe07a", "#6bd3ff"],
+const LOOK: Record<string, string> = {
+  neon_city: "City blocks at dusk, with containers stacked at the crossroads.", quantum_reactor: "Concrete corners circling an exposed middle.", void_station: "Open deck with a few long walls. Good for snipers.",
+  cyber_underground: "Long walls and blind corners across a road junction.", alien_frontier: "Grassland and boulders, with many small routes.", energy_laboratory: "Low brick corners around the test floor.",
 };
 const first = (r?: Room[]) => r?.[0];
 
@@ -39,52 +38,55 @@ function QuickJoin({ room }: { room: Room }) {
   useEffect(() => { make(); }, [room.id]);
   useEffect(() => { const t = setInterval(() => tick(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (qr && now > qr.expires - 15000) make(); }, [now, qr]);
-  return <Panel title="Quick join" side={<button className="btn" onClick={make}><RotateCw size={14} />New code</button>}>
-    <div className="grid place-items-center">{qr ? <img alt="QR code to join this room" className="w-full max-w-60 rounded-2xl bg-white p-3" src={`data:image/svg+xml;utf8,${encodeURIComponent(qr.svg)}`} /> : <Empty>{error || "Creating an invite"}</Empty>}</div>
-    {qr && <p className="mt-3 text-center text-[13px] text-mist">Renews in {clock(Math.max(0, (qr.expires - now) / 1000))}</p>}
-    <div className="mt-3 divide-y divide-white/8">
-      <CopyRow label="Address" value={status?.addresses[0] ?? "127.0.0.1"} /><CopyRow label="Port" value={String(status?.port ?? "")} /><CopyRow label="Room" value={room.id} /><CopyRow label="Join code" value={room.code} />{qr && <CopyRow label="Join link" value={qr.link} />}
+  const at = `${status?.addresses[0] ?? "127.0.0.1"}:${status?.port ?? ""}`;
+  return <section className="glass grid grid-cols-[232px_minmax(0,1fr)] gap-7 p-5">
+    {qr ? <img alt="QR code to join this room" className="w-full self-start bg-white p-2" src={`data:image/svg+xml;utf8,${encodeURIComponent(qr.svg)}`} /> : <Empty>{error || "Creating an invite"}</Empty>}
+    <div className="min-w-0">
+      <h2>Point a phone camera at the code</h2>
+      <p className="mt-1 text-mist">It opens the game, or offers the download if the phone does not have it. The phone must be on this Wi-Fi.</p>
+      <div className="num text mt-4 text-[52px] leading-none tracking-tight">{at}</div>
+      <div className="mt-3 divide-y divide-white/8">
+        <CopyRow label="Address and port" value={at} /><CopyRow label="Join code" value={room.code} />{qr && <CopyRow label="Join link" value={qr.link} />}
+      </div>
+      <div className="mt-3 flex items-center gap-4"><button className="btn" onClick={make}><RotateCw size={14} />New code</button>{qr && <span className="text-[13px] text-mist">Renews in {clock(Math.max(0, (qr.expires - now) / 1000))}</span>}</div>
     </div>
-    <p className="mt-3 text-[13px] text-mist">Put every phone on this computer's Wi-Fi, open LIGHTFORGE, then scan this or enter the address, port and join code.</p>
-  </Panel>;
+  </section>;
 }
 
 export function Overview() {
   const { running, status, lines, busy, act, crashed, go } = useHost();
   const [hist, setHist] = useState<{ cpu: number[]; ram: number[] }>({ cpu: [], ram: [] });
   useEffect(() => { if (status) setHist(h => ({ cpu: [...h.cpu, status.cpu].slice(-60), ram: [...h.ram, status.ram / 1048576].slice(-60) })); else setHist({ cpu: [], ram: [] }); }, [status]);
+  const [fw, setFw] = useState<boolean | null>(null);
+  useEffect(() => { app<boolean>("firewall_status").then(setFw).catch(() => setFw(null)); }, []);
   const room = first(status?.rooms);
   if (!running || !status || !room) return <Page title="Host a game from this computer" note="Start the server, then friends on the same Wi-Fi can scan the code and join. Nothing leaves your network.">
     {crashed && <Panel title="The server stopped"><p className="text text-[#ffc3b6]">{crashed}</p></Panel>}
     <Panel><div className="grid place-items-center gap-5 py-16 text-center">
-      <button className="btn main num min-h-14! px-9! text-[17px]" disabled={busy || running} onClick={() => act(() => app("server_start"), "Server started")}><Play size={19} />{running ? "Starting" : "Start server"}</button>
+      <button className="btn main num min-h-16! px-12! text-[26px]" disabled={busy || running} onClick={() => act(() => app("server_start"), "Server started")}><Play size={19} />{running ? "Starting" : "Start server"}</button>
       <button className="text-mist underline decoration-white/25 underline-offset-4 hover:text-white" onClick={() => go("Configuration")}>Change the mode, map or port first</button>
     </div></Panel>
   </Page>;
   const online = room.players.filter(p => p.connected);
-  return <Page title={room.in_match ? `${label(room.settings.mode)} in progress` : online.length ? "Lobby is open" : "Waiting for players"} note={`${status.name} at ${status.addresses[0] ?? "127.0.0.1"}:${status.port}`}
+  return <Page title={room.in_match ? `${label(room.settings.mode)} in progress` : online.length ? "Lobby is open" : "Waiting for players"} note={room.in_match ? "The match is live." : online.length ? "The match starts when everyone is ready, or when you press Start match." : "Nobody has joined yet."}
     side={room.in_match ? <button className="btn stop" disabled={busy} onClick={() => act(() => server("POST", `/admin/rooms/${room.id}/stop`), "Match ended")}><Square size={14} />End match</button>
       : <button className="btn main" disabled={busy || !online.length} onClick={() => act(() => server("POST", `/admin/rooms/${room.id}/start`), "Match started")}><Play size={14} />Start match</button>}>
-    <div className="grid grid-cols-[minmax(0,1fr)_310px] items-start gap-4">
-      <div className="grid gap-4">
-        <div className="grid grid-cols-3 gap-4">
-          <Panel><div className="text-mist">Players</div><div className="num mt-1 text-3xl font-semibold">{online.length}<span className="text-lg text-mist"> of {room.settings.max_players}</span></div><div className="mt-3 text-[13px] text-mist">{room.in_match ? `Match time ${clock(room.match_seconds ?? 0)}` : `${online.filter(p => p.ready).length} ready`}</div></Panel>
-          <Panel><div className="text-mist">Processor</div><div className="num mt-1 text-3xl font-semibold">{status.cpu.toFixed(1)}%</div><Trace data={hist.cpu} max={Math.max(5, ...hist.cpu)} /></Panel>
-          <Panel><div className="text-mist">Memory</div><div className="num mt-1 text-3xl font-semibold">{(status.ram / 1048576).toFixed(0)}<span className="text-lg text-mist"> MB</span></div><Trace data={hist.ram} max={Math.max(40, ...hist.ram)} /></Panel>
-        </div>
-        <Panel title={`Room ${room.id}`} side={<span className="text-mist">{label(room.settings.mode)}, {label(room.settings.map)}, {room.settings.bots} bots</span>}><PlayerTable room={room} /></Panel>
-        <Panel title="Latest events" side={<button className="text-mist hover:text-white" onClick={() => go("Console")}>Open console</button>}>
-          <ul className="space-y-1.5">{lines.slice(-6).reverse().map(l => <li key={l.seq} className="flex gap-3"><time className="num w-16 shrink-0 text-mist">{new Date(l.time).toLocaleTimeString([], { hour12: false })}</time><span className={l.level === "info" ? "" : "text-ember"}>{l.text}</span></li>)}</ul>
-        </Panel>
-      </div>
-      <QuickJoin room={room} />
+    {fw === false && <div className="flex items-center justify-between gap-6 border border-[#e0444c] bg-[#3a080d] px-5 py-4"><div><h2>Windows is blocking phones</h2><p className="mt-1 text-[#e6c9c6]">Allow LIGHTFORGE for devices on your own network. Windows may ask for approval.</p></div><button className="btn main shrink-0" onClick={() => act(async () => { await app("firewall_allow"); setFw(await app<boolean>("firewall_status")); })}>Allow phones to join</button></div>}
+    <QuickJoin room={room} />
+    <Panel title={`Room ${room.id}, ${online.length} of ${room.settings.max_players} players`} side={<span className="text-mist">{label(room.settings.mode)}, {label(room.settings.map)}, {room.settings.bots} bots{room.in_match && `, ${clock(room.match_seconds ?? 0)}`}</span>}><PlayerTable room={room} /></Panel>
+    <div className="grid grid-cols-[minmax(0,1fr)_210px_210px] gap-4">
+      <Panel title="Latest events" side={<button className="text-mist hover:text-white" onClick={() => go("Console")}>Open console</button>}>
+        <ul className="space-y-1">{lines.slice(-4).reverse().map(l => <li key={l.seq} className="flex gap-3"><time className="w-16 shrink-0 text-mist tabular-nums">{new Date(l.time).toLocaleTimeString([], { hour12: false })}</time><span className={l.level === "info" ? "" : "text-ember"}>{l.text}</span></li>)}</ul>
+      </Panel>
+      <Panel title="Processor"><div className="num text-[30px] leading-none">{status.cpu.toFixed(1)}%</div><Trace data={hist.cpu} max={Math.max(5, ...hist.cpu)} /></Panel>
+      <Panel title="Memory"><div className="num text-[30px] leading-none">{(status.ram / 1048576).toFixed(0)} MB</div><Trace data={hist.ram} max={Math.max(40, ...hist.ram)} /></Panel>
     </div>
   </Page>;
 }
 
 function PlayerTable({ room }: { room: Room }) {
   const { act } = useHost();
-  if (!room.players.length) return <Empty>No one has joined yet. Scan the code with a phone to be first.</Empty>;
+  if (!room.players.length) return <Empty>Players appear here as they join.</Empty>;
   return <table className="w-full text-left"><thead className="text-[13px] text-mist"><tr>{["Player", "Team", "Status", "Ping", "K / D / A", "Joined", ""].map(h => <th key={h} className="pb-2 font-medium">{h}</th>)}</tr></thead>
     <tbody>{room.players.map(p => <tr key={p.id} className="border-t border-white/8"><td className="py-2.5 font-semibold">{p.name} <span className="font-normal text-mist">#{p.id}</span></td>
       <td>{["", "Azure", "Ember"][p.team]}</td><td>{!p.connected ? <span className="text-ember">Reconnecting</span> : room.in_match ? "Playing" : p.ready ? <span className="text-leaf">Ready</span> : "In lobby"}{p.calibrated && <span className="text-mist">, aligned</span>}</td>
@@ -131,15 +133,13 @@ export function Modes() {
     <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">{MODES.map(m => <button key={m} aria-pressed={current?.mode === m} onClick={() => choose({ mode: m }, `${label(m)} selected`)} className={`glass p-5 text-left hover:bg-white/10 ${current?.mode === m ? "border-ion!" : ""}`}>
       <h2 className="text-[17px]!">{label(m)}</h2><p className="mt-2 text-mist">{HOW[m]}</p></button>)}</div></Page>;
 }
+const PICS = import.meta.glob<string>("./art/maps/*.webp", { eager: true, query: "?url", import: "default" });
 export function Maps() {
   const { current, choose } = useChoose();
-  const [walls, setWalls] = useState<Record<string, { x: number; y: number; hx: number; hy: number }[]>>({});
-  useEffect(() => { app<typeof walls>("map_layouts").then(setWalls); }, []);
-  return <Page title="Maps" note="Drawn from the same layouts the server uses for collision.">
-    <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">{MAPS.map(m => { const [text, a, b] = LOOK[m]; return <button key={m} aria-pressed={current?.map === m} onClick={() => choose({ map: m }, `${label(m)} selected`)} className={`glass overflow-hidden text-left hover:bg-white/10 ${current?.map === m ? "border-ion!" : ""}`}>
-      <svg viewBox="-20 -13 40 26" className="block w-full" style={{ background: "#070914" }} aria-hidden><circle r="3.5" fill={`${b}33`} stroke={b} strokeWidth=".2" />
-        {walls[m]?.map((w, i) => <g key={i}><rect x={w.x - w.hx + .5} y={w.y - w.hy + .6} width={w.hx * 2} height={w.hy * 2} fill="#000" /><rect x={w.x - w.hx} y={w.y - w.hy} width={w.hx * 2} height={w.hy * 2} rx=".25" fill={a} /></g>)}</svg>
-      <div className="p-5"><h2 className="text-[17px]!">{label(m)}</h2><p className="mt-1 text-mist">{text}</p></div></button>; })}</div></Page>;
+  const pic = (m: string) => PICS[`./art/maps/${m === "neon_city" && current?.mode === "battle_royale" ? "town" : m}.webp`];
+  return <Page title="Maps" note="Your choice applies to the main room's next match. Battle Royale turns Neon City into a 200 m town.">
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">{MAPS.map(m => <button key={m} aria-pressed={current?.map === m} onClick={() => choose({ map: m }, `${label(m)} selected`)} className={`glass overflow-hidden text-left hover:bg-white/10 ${current?.map === m ? "border-ion!" : ""}`}>
+      <img src={pic(m)} alt="" className="block aspect-video w-full object-cover" /><div className="p-4"><h2>{label(m)}</h2><p className="mt-1 text-mist">{LOOK[m]}</p></div></button>)}</div></Page>;
 }
 
 export function History() {
@@ -167,7 +167,7 @@ export function ServerPage() {
       <p className="mt-3 text-[13px] text-mist">Stopping ends any match and tells every phone. If the server crashes, it is restarted up to three times.</p></Panel>
     {prefs && <Panel title="This app"><div className="divide-y divide-white/8">
       <Toggle label="Start the server when this app opens" value={prefs.auto_start} onChange={v => change({ auto_start: v })} /><Toggle label="Open at Windows sign-in" value={prefs.launch_at_login} onChange={v => change({ launch_at_login: v })} />
-      <Toggle label="Keep running in the tray when closed" hint="Quit from the tray icon." value={prefs.close_to_tray} onChange={v => change({ close_to_tray: v })} /><Toggle label="Calmer background" value={prefs.theme === "calm"} onChange={v => change({ theme: v ? "calm" : "aurora" })} /></div></Panel>}
+      <Toggle label="Keep running in the tray when closed" hint="Quit from the tray icon." value={prefs.close_to_tray} onChange={v => change({ close_to_tray: v })} /><Toggle label="Plain black background" value={prefs.theme === "calm"} onChange={v => change({ theme: v ? "calm" : "aurora" })} /></div></Panel>}
   </Page>;
 }
 
@@ -197,8 +197,8 @@ export function NetworkPage() {
   const net = (p: Partial<Config>) => config && act(async () => { await app("config_set", { config: { ...config, ...p } }); await reload(); }, "Saved. Restart the server to apply.");
   return <Page title="Network">
     <Panel title="Addresses">{status ? <div className="divide-y divide-white/8">{status.addresses.map(a => <CopyRow key={a} label="On your network" value={`${a}:${status.port}`} />)}<div className="flex justify-between py-2"><span className="text-mist">Automatic discovery</span><b>{status.discovery ? "Answering phones" : "Off"}</b></div></div> : <Empty>Start the server to see its addresses.</Empty>}</Panel>
-    <Panel title="Windows Firewall"><p className="max-w-[62ch] text-mist">Windows blocks phones from reaching new programs until you allow them. This adds one rule for the LIGHTFORGE server, on private networks only. Windows will ask for administrator approval.</p>
-      <div className="mt-4 flex items-center gap-3">{fw ? <span className="flex items-center gap-2 font-semibold text-leaf"><ShieldCheck size={17} />Allowed on private networks</span> : <button className="btn main" onClick={() => act(async () => { await app("firewall_allow"); await check(); })}>Allow through firewall</button>}<button className="btn" onClick={check}>Check again</button></div></Panel>
+    <Panel title="Windows Firewall"><p className="max-w-[62ch] text-mist">Windows blocks phones from reaching new programs until you allow them. This clears old rules for the LIGHTFORGE server and adds one that only lets in devices on your own network. Windows may ask for administrator approval.</p>
+      <div className="mt-4 flex items-center gap-3">{fw ? <span className="flex items-center gap-2 font-semibold text-leaf"><ShieldCheck size={17} />Allowed for devices on your network</span> : <button className="btn main" onClick={() => act(async () => { await app("firewall_allow"); await check(); })}>Allow through firewall</button>}<button className="btn" onClick={check}>Check again</button></div></Panel>
     {config && <Panel title="Who can connect"><div className="divide-y divide-white/8"><Toggle label="Accept players from this network" hint="Off means this computer only." value={config.lan} onChange={v => net({ lan: v })} />
       <Toggle label="Join without a code on this network" hint="Phones on your Wi-Fi just tap your server. Turn this off on shared or public Wi-Fi." value={config.open_lan} onChange={v => net({ open_lan: v })} />
       <Toggle label="Accept players from the internet" hint="Leave this off for home play. Traffic is not encrypted, and you must forward the port on your router and widen the firewall rule yourself. LIGHTFORGE never changes your router." value={config.allow_public} onChange={v => net({ allow_public: v })} /></div></Panel>}

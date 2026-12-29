@@ -15,7 +15,8 @@ export_credentials.cfg
 android-game/android/build/
 /release/
 
-android-game/addons/
+android-game/addons/*
+!android-game/addons/lightforge_link/
 android-game/tests/*.import
 host-desktop/src-tauri/gen/
 *.tmp

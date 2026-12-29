@@ -1,12 +1,11 @@
 {
   "name": "lightforge-host",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build", "tauri": "tauri" },
   "dependencies": {
-    "@fontsource-variable/sora": "^5.2.0",
     "@tauri-apps/api": "^2.13.0",
     "lucide-react": "^1.0.0",
     "react": "^19.3.1",

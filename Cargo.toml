@@ -5,7 +5,7 @@ members = ["shared-protocol", "game-sim", "dedicated-server", "offline-practice"
 default-members = ["shared-protocol", "game-sim", "dedicated-server"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 
