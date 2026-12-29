@@ -22,6 +22,10 @@ static func ink(id: String, tint := Color.WHITE, rough := 0.85, metal := 0.0) ->
 # ---- Quality: the same materials drop their costly parts on light phones, and get them back when asked ----
 static var known := {}
 static func level() -> int: return 0 if Health.lite() else clampi(int(Prefs.data.quality), 0, 3)
+## Phones drawing with OpenGL. "--as-phone" pretends to be one, for tests on a computer.
+static func phone_gl() -> bool: return RenderingServer.get_current_rendering_method() == "gl_compatibility" and (OS.has_feature("mobile") or OS.is_debug_build() and "--as-phone" in OS.get_cmdline_user_args())
+## Glow and colour grading. Phones go without: they cost a second full-screen pass and leak memory there.
+static func extras() -> bool: return level() >= 1 and not phone_gl()
 static func adopt(m: Material) -> void:
 	if m is StandardMaterial3D and not known.has(m): known[m] = [m.normal_enabled or m.has_meta("bump"), m.metallic, m.shading_mode, m.texture_filter]; _style(m, level())
 static func restyle() -> void: var q := level(); for m in known: _style(m, q)

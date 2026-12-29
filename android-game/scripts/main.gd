@@ -32,7 +32,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--auto=") and OS.is_debug_build(): auto = {"to": a.trim_prefix("--auto="), "t": 0.0, "shots": 0, "hits": 0, "hurt": 0}
 	if ArStage.pretend(): Prefs.data.play = "ar"
-	set_process(true); ready_to_go = true; Health.mark("menu"); home(); Sfx.begin()
+	set_process(true); ready_to_go = true; Health.mark("menu"); home(); Sfx.begin(); if Health.fell: _report()
 	if intro: await intro.finish()
 	if "--screens" in OS.get_cmdline_user_args() and OS.is_debug_build(): _screens(); return
 	if "--poses" in OS.get_cmdline_user_args() and OS.is_debug_build(): _poses(); return
@@ -189,10 +189,9 @@ func _swap() -> void:
 	v.add_child(button("NOT NOW", func(): Prefs.put("play", "3d" if ar_on else "ar"); if Net.online: room() else: home()))
 func _report() -> void:
 	var m := fresh(); var v := column(10); m.add_child(panel(v)); var top := row(); v.add_child(top); top.add_child(grow(label("WHAT HAPPENED", 40, GOLD, true)))
-	var text := label(Health.report(), 18); var extra := [""]
+	var text := label(Health.report(), 18)
 	top.add_child(button("COPY", func(): DisplayServer.clipboard_set(text.text))); top.add_child(button("DONE", home, true))
 	v.add_child(label("Nothing was sent anywhere. Take a screenshot or copy this if you want help with it.", 20, Look.MIST)); v.add_child(text)
-	if OS.get_name() == "Android": v.add_child(button("ASK ANDROID FOR THE REASON", func(): if extra[0] == "": extra[0] = Health.reason(); text.text = (extra[0] if extra[0] != "" else "Android kept no reason.") + "\n\n" + text.text))
 	v.add_child(button("TURN FULL GRAPHICS BACK ON", func(): Health.forgive(); home()))
 func _edit(t: String, hint: String, most := 0) -> LineEdit:
 	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.max_length = most; e.custom_minimum_size.y = 50; return e
@@ -361,12 +360,17 @@ func _show_fps() -> void:
 	if Prefs.data.show_fps and meter == null: meter = label("", 20, Color("a9f0a0")); meter.position = Vector2(8, 2); meter.z_index = 60; meter.autowrap_mode = TextServer.AUTOWRAP_OFF; meter.theme = theme; ui.add_child(meter)
 	elif not Prefs.data.show_fps and meter: meter.queue_free(); meter = null
 func _level() -> int: return Build.level()
+## On Android, smooth edges together with a scaled picture or picture effects leak memory in every frame until the
+## game is closed (godotengine/godot issue 126228). So phones get smooth edges only at full size, without effects.
+func _scale() -> void:
+	var v := get_viewport(); var full := sharp * _cap(); v.scaling_3d_scale = full
+	var smooth: int = [Viewport.MSAA_DISABLED if Health.lite() else Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X, Viewport.MSAA_8X][_level()]
+	if Build.phone_gl(): smooth = Viewport.MSAA_DISABLED if full < 1.0 or Health.lite() or stage.get_node("Env").environment.adjustment_enabled or stage.get_node("Env").environment.glow_enabled else mini(smooth, Viewport.MSAA_4X)
+	if v.msaa_3d != smooth: v.msaa_3d = smooth
 func _quality() -> void:
 	var q := _level(); var lobby_on: bool = room3d != null and room3d.visible; var phone := OS.has_feature("mobile")
-	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED if Health.lite() else Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X, Viewport.MSAA_8X][q]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 1536, 2048, 4096][q], true); get_viewport().mesh_lod_threshold = [4.0, 2.0, 1.0, 0.5][q]; get_viewport().anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X, Viewport.ANISOTROPY_16X][q]
-	sharp = 1.0; slow_for = 0.0; get_viewport().scaling_3d_scale = sharp * _cap()
-	stage.get_node("Sun").shadow_enabled = q >= 1; stage.get_node("Env").environment.glow_enabled = q >= (2 if phone and lobby_on else 1); stage.get_node("Env").environment.adjustment_enabled = q >= 1; Engine.max_fps = RATES[Prefs.data.fps]; _show_fps()
+	stage.get_node("Sun").shadow_enabled = q >= 1; stage.get_node("Env").environment.glow_enabled = Build.extras() and q >= (2 if phone and lobby_on else 1); stage.get_node("Env").environment.adjustment_enabled = Build.extras(); sharp = 1.0; slow_for = 0.0; _scale(); Engine.max_fps = RATES[Prefs.data.fps]; _show_fps()
 	# Above 60 the phone's own refresh rate is the real limit; asking for "no limit" only makes sense without syncing.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if Prefs.data.fps == 4 else DisplayServer.VSYNC_ENABLED)
 	if arena: arena.retune()
@@ -471,7 +475,7 @@ func _keep_smooth(dt: float) -> void:
 	if not Prefs.data.auto_res: return
 	if fps < goal * 0.7: sharp = maxf(0.88, sharp - 0.04)
 	elif fps > goal * 0.9: sharp = minf(1.0, sharp + 0.04)
-	get_viewport().scaling_3d_scale = sharp * _cap(); slow_for = slow_for + 1.0 if fps < goal * 0.45 and sharp <= 0.89 else 0.0
+	_scale(); slow_for = slow_for + 1.0 if fps < goal * 0.45 and sharp <= 0.89 else 0.0
 	if slow_for >= 4.0 and q > 0: slow_for = 0.0; Prefs.put("quality", q - 1); _quality(); if hud: hud.kills.push_front({"text": "Graphics lowered to keep things smooth", "mine": true, "left": 4.0})
 func _process(dt: float) -> void:
 	_keep_smooth(dt)

@@ -18,7 +18,7 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 
 ![LIGHTFORGE Host](documentation/images/host.png)
 
-> **Test version, 0.2.0.** Version 0.1.0 closed by itself in the lobby on a real phone. 0.2.0 changes how the game draws, which should fix it, but **0.2.0 has not been run on a phone yet**. If it closes again, the next start turns the effects down and shows a report you can copy into an issue. Windows may warn that the installer is from an unknown publisher, because it is not signed with a paid certificate.
+> **Test version, 0.2.1.** 0.1.0 and 0.2.0 closed by themselves on a real phone. 0.2.1 removes a graphics setting that leaks memory on many Android phones and is the likely cause, but **0.2.1 has not been confirmed on a phone yet**. If it closes again, the next start shows the reason by itself: please put a screenshot of it in an issue. Windows may warn that the installer is from an unknown publisher, because it is not signed with a paid certificate.
 
 ## What is in it
 
@@ -41,7 +41,7 @@ A free, open-source multiplayer shooter you host yourself. One Windows laptop ru
 | Server: rooms, 4v4 teams, reconnecting, LAN discovery, match history | Working, tested with real network clients |
 | 3D game client | Full matches played on a Windows PC against the real server |
 | AR mode | Runs with a simulated camera on a computer. **Not yet run on a phone** |
-| Android APK | 0.1.0 closed by itself on a phone. 0.2.0 is built and signed with a test key, **not yet run on a phone**. 64-bit phones only |
+| Android APK | 0.1.0 and 0.2.0 closed by themselves on a phone. 0.2.1 is built and signed with a test key, **not yet confirmed on a phone**. 64-bit phones only |
 | LIGHTFORGE HOST Windows app | Working. The server parts are tested; the redesigned window was opened and checked on Windows |
 | Joining by QR code or link | The join page is tested. Opening the game from it is **not yet tried on a phone** |
 | Ranked play | Not started |

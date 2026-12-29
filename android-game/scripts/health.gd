@@ -3,14 +3,14 @@ extends Node
 ## Nothing is sent anywhere: the player can read or copy the report.
 const PATH := "user://health.json"
 const RENDER := "user://renderer.cfg"
-var data := {"running": false, "at": "", "falls": 0, "last": "", "version": ""}
+var data := {"running": false, "at": "", "falls": 0, "last": "", "version": "", "asking": false}
 var fell := false
 
 func _ready() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
 	if d is Dictionary: for k in data: if d.has(k): data[k] = int(d[k]) if k == "falls" else d[k]
 	var version: String = ProjectSettings.get_setting("application/config/version")
-	if data.version != version: data.version = version; data.falls = 0
+	if data.version != version: data.version = version; data.falls = 0; data.asking = false
 	elif data.running and OS.has_feature("mobile"):
 		fell = true; data.falls += 1; data.last = data.at
 		if vulkan(): use_vulkan(false)
@@ -42,12 +42,13 @@ func restart() -> void:
 		if act and phoenix: phoenix.triggerRebirth(act); await get_tree().create_timer(1.5).timeout
 	get_tree().quit()
 
-## Only read when asked for, so a fault here cannot stop the game from opening.
+## Shown by itself after a fall. If asking Android ever ends the game, the next start does not ask again.
 func report() -> String:
 	var v := RenderingServer.get_video_adapter_name()
 	var out := "LIGHTFORGE %s\n%s, Android %s\nGraphics: %s, %s\nStopped while: %s\n" % [data.version, OS.get_model_name(), OS.get_version(), v, "Vulkan" if vulkan() else "OpenGL", data.last if data.last != "" else "it has not stopped by itself"]
+	if fell and not data.asking: data.asking = true; _save(); out += reason() + "\n"; data.asking = false; _save()
 	var logs := Array(DirAccess.get_files_at("user://logs")).filter(func(f): return f != "godot.log"); logs.sort()
-	if fell and not logs.is_empty(): out += "\nLast messages:\n" + "\n".join(FileAccess.get_file_as_string("user://logs/" + logs[-1]).split("\n").slice(-30))
+	if fell and not logs.is_empty(): out += "\nLast messages:\n" + "\n".join(FileAccess.get_file_as_string("user://logs/" + logs[-1]).split("\n").slice(-14))
 	return out
 func reason() -> String:
 	if not Engine.has_singleton("AndroidRuntime"): return ""
@@ -58,4 +59,18 @@ func reason() -> String:
 	var past = boss.getHistoricalProcessExitReasons(act.getPackageName(), 0, 1)
 	if past == null or past.size() == 0: return ""
 	var e = past.get(0); var n := int(e.getReason()); var why = e.getDescription()
-	return "Android says: %s%s" % [{1: "closed normally", 2: "ended by a signal", 3: "the phone ran out of memory", 4: "crash in app code", 5: "crash in native code", 6: "stopped responding", 10: "closed by the user", 13: "ended by the system"}.get(n, "reason %d" % n), " (%s)" % why if why is String and why != "" else ""]
+	return "Android says: %s%s" % [{1: "closed normally", 2: "ended by a signal", 3: "the phone ran out of memory", 4: "crash in app code", 5: "crash in native code", 6: "stopped responding", 10: "closed by the user", 13: "ended by the system"}.get(n, "reason %d" % n), " (%s)" % why if why is String and why != "" else ""] + "\nMemory: %d MB" % (int(e.getRss()) / 1024) + _trace(e)
+## The readable words of the crash record Android keeps: the error, and which libraries were running.
+func _trace(e) -> String:
+	if int(OS.get_version().get_slice(".", 0)) < 13: return ""
+	var from = e.getTraceInputStream()
+	if from == null: return ""
+	var raw = from.readAllBytes(); from.close()
+	if not raw is PackedByteArray: return ""
+	var words := []; var word := ""
+	for b in raw.slice(0, 120000):
+		if b >= 32 and b < 127: word += char(b)
+		else:
+			if word.length() > 7 and not word in words and ["bort", "rror", "SIG", ".so", "xception", "java", "godot"].any(func(k): return word.contains(k)): words.append(word.left(150))
+			word = ""
+	return "\nCrash record:\n" + "\n".join(words.slice(0, 16))
